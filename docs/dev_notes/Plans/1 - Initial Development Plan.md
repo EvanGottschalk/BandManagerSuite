@@ -1,0 +1,245 @@
+# 1 - Initial Development Plan
+
+**Status:** Decisions made (see §9). Ready to begin Phase 0.
+**Created:** 2026-12-07 · **Updated:** 2026-12-08
+**Source:** `docs/dev_notes/App Initial Description.md`
+
+---
+
+## 1. Goal
+
+Build the first working version of **BandManagerSuite**, a responsive web app (installable as a PWA) that any band can use to go from just getting started to very successful. Its sections sit in a left sidebar, and AI assistants plus platform APIs handle the repetitive work.
+
+**Brand identity:** BandManagerSuite is a product for any band, and it was made by the band **Night Delay**. Night Delay also builds custom software, and this app comes out of that. The visual style comes from the Night Delay logo, and the app carries a subtle "Made by Night Delay" credit (location set in config). Night Delay is the first band in the app and the source of realistic test data.
+
+Sections in v1:
+
+| # | Section | Core purpose |
+|---|---------|--------------|
+| 1 | **Band Profile** | Single source of truth about the band: bio, members, genre, links, and media assets. Every AI feature reads from it. |
+| 2 | **Band Manager** | Full-screen chat with an expert "band manager" AI that knows the band's profile, music, gigs, stats, and finances. |
+| 3 | **Music Manager** | Catalog of releases and tracks, with per-song stats (streams, sales, popularity). |
+| 4 | **Gigs** | Shows and booking: calendar, venues, booking pipeline, and per-gig financials. |
+| 5 | **Direct Promotion** | Outreach CRM for press, reviewers, blogs, radio, and playlists. AI drafts pitches. Includes a guidance chat. |
+| 6 | **Social Media Promotion** | Batch post generation, scheduling and auto-posting, and social analytics. Includes a guidance chat. |
+| 7 | **Costs & Revenue** | Expense and income ledger, tables and graphs, and a projections tool. |
+| 8 | **Settings** | Account, bands and members, theme (light/dark), connected platforms, AI preferences, notifications. |
+
+---
+
+## 2. Guiding Principles
+
+1. **Config paradigm (non-negotiable).** Every literal value (strings, URLs, colors, flags, labels, prompts, limits) lives in `config/*.ts`. Components only import from config.
+2. **Band Profile is the AI's memory.** Each AI surface gets a context bundle built from structured data (profile, catalog, gigs, stats, finances, outreach history). No AI starts without context.
+3. **The AI suggests, the user approves.** The AI drafts emails, posts, and plans. Anything that goes outside the app (sending an email, publishing a post) needs explicit approval or an explicit schedule set by the user.
+4. **Use real data where it exists and import the rest.** Many key numbers (Spotify per-track streams, DistroKid/CD Baby sales) have no public API. Each one gets CSV import or manual entry as a first-class path, not a fallback.
+5. **Responsive from day one.** Every screen is designed for both desktop and mobile layouts, and the app installs as a PWA.
+6. **Multi-band.** A user can belong to several bands (a manager running multiple acts). Every query is scoped to the active band.
+7. **Keep docs alive.** Each phase updates `App Software Architecture.md`, `App UI Architecture.md`, `App Full Description.md`, and adds or updates a file in `docs/dev_notes/Features/`.
+
+---
+
+## 3. Tech Stack
+
+| Layer | Choice | Why |
+|-------|--------|-----|
+| Framework | **Next.js (App Router) + TypeScript** | Full stack in one repo (UI, API routes, server actions). |
+| Styling | **Tailwind CSS** with CSS variables generated from `config/theme.ts` | Light/dark themes come from config tokens, so no colors are hardcoded. |
+| UI primitives | **Radix UI** (headless) with our own styled components | Accessible and unopinionated, so we can match the Night Delay look exactly. |
+| Charts | **Recharts** | Responsive, works well with React, and themable from config. |
+| Database | **PostgreSQL on Neon** + **Prisma** ORM | Relational data with typed queries. Serverless-friendly. |
+| Auth | **Auth.js (NextAuth)** with email magic link + Google | Self-hosted and free. Google OAuth can also grant Gmail send access later. |
+| File storage | **Cloudflare R2** (S3-compatible) | Band media assets. No egress fees. |
+| AI | **Anthropic Claude API** via `@anthropic-ai/sdk`, with streaming and tool use | Larger model for the Band Manager, smaller model for bulk generation. Model IDs are set in config. The provider is wrapped in our AI service layer. |
+| Background jobs | **Inngest** | Works on Vercel's serverless platform without a separate worker server or Redis. Handles scheduled posts, stat syncs, and follow-up reminders. |
+| Email sending | **Resend**, plus optional Gmail API (send as the band) | Outreach emails and notifications. |
+| Mobile | **Responsive + PWA** (manifest, icons, offline shell) | No app-store builds planned. |
+| Testing | **Vitest** (unit), **Playwright** (e2e, port 18000–18099) | |
+| Hosting | **Vercel** | |
+
+Dev server port: **18000**.
+
+---
+
+## 4. Visual Design Direction
+
+Based on the Night Delay logo (`docs/dev_notes/Images/Night Delay Logo V2 Black BG.png`):
+
+- **Base palette:** near-black (`~#0A0A0A`) and warm off-white (`~#EFEBE1`). The logo is cream, not pure white. Light mode inverts these.
+- **Accents:** purple (primary actions, AI elements, selection) and green (positive metrics, success, revenue). Exact values go in `config/theme.ts`.
+- **Shapes:** pill-shaped buttons and tags with thin (1.5–2px) outlines, echoing the logo's rounded-rectangle border. Cards are outlined rather than shadowed.
+- **Typography:** a geometric sans in italic for headings, echoing the logo wordmark (candidates: *Outfit*, *Satoshi*, *General Sans*). Regular weight for body text. Fonts are set in config.
+- **Motif:** the three dots over the "i" become a reusable element: the AI "thinking" indicator, the loading state, and the sidebar's active-item marker.
+- **Feel:** clean, sleek, and futuristic. Generous negative space, subtle glow on purple accents in dark mode, and restrained motion.
+- **Branding:** the BandManagerSuite name and its own wordmark come first. A small "Made by Night Delay" credit appears in the sidebar footer and on the sign-in page.
+
+---
+
+## 5. Data Model (initial sketch)
+
+```
+User ──< Membership (role: owner|member|viewer) >── Band
+Band
+ ├─ BandProfile        (name, bio_short, bio_long, genres[], location, formed_year, influences, goals, links{})
+ ├─ BandMember         (name, role, instruments[], photo)
+ ├─ MediaAsset         (type: photo|logo|video|audio|press_kit|other, url, tags[], caption)
+ ├─ Release            (title, type: single|EP|album, release_date, artwork, upc)
+ │    └─ Track         (title, isrc, duration, spotify_id, …)
+ │         └─ TrackStatSnapshot (platform, date, streams, listeners, popularity, sales, revenue)
+ ├─ PlatformConnection (platform, oauth tokens [encrypted], account_id, last_synced_at)
+ ├─ PlatformStatSnapshot (platform, date, followers, monthly_listeners, engagement, …)
+ ├─ Venue              (name, city, region, country, capacity, address, website, notes)
+ ├─ Contact            (name, org, type: press|reviewer|radio|playlist|blog|venue|booker|promoter|label|other,
+ │                      email, socials, notes, tags[], venue_id?)
+ │    └─ OutreachThread (status: draft|sent|opened|replied|won|lost, campaign_id)
+ │         └─ OutreachMessage (direction, subject, body, sent_at)
+ ├─ Campaign           (name, goal, release_id?, gig_id?, start/end)
+ ├─ Gig                (venue_id, date, doors/set times, set_length, billing: headline|support|co-bill,
+ │                      status: inquiry|hold|confirmed|played|cancelled, booking_contact_id?,
+ │                      deal: guarantee|door_split|ticket_split|free, fee, ticket_price, capacity,
+ │                      tickets_sold, merch_sales, notes)
+ ├─ SocialPost         (platforms[], body, media[], status: draft|approved|scheduled|posted|failed,
+ │                      scheduled_for, external_ids{}, release_id?, gig_id?)
+ ├─ SocialPostMetric   (post_id, date, impressions, likes, comments, shares)
+ ├─ Transaction        (kind: expense|revenue, category, amount, currency, date, description, release_id?, gig_id?)
+ ├─ Projection         (name, assumptions JSON, created_at)
+ └─ ChatThread         (section: band_manager|direct_promo|social_promo, title)
+      └─ ChatMessage   (role, content, tool_calls JSON)
+```
+
+---
+
+## 6. AI Architecture
+
+One shared **AI service layer** (`src/server/ai/`) serves every chat and generator:
+
+- **Personas.** Each AI surface has its persona and system prompt in `config/ai_prompts.ts`: Band Manager, Direct Promotion Guide, Social Media Guide, and the Post Generator, Pitch Writer, and Bio Writer generators.
+- **Context builder.** Assembles a compact, token-budgeted snapshot of the band: profile, recent stats and trends, catalog, upcoming and past gigs, finances summary, outreach pipeline, and upcoming posts. Each persona declares which slices it needs.
+- **Tools (function calling).** The AI can act on the app, for example `search_contacts`, `create_outreach_draft`, `generate_post_batch`, `schedule_post`, `get_track_stats`, `get_gigs`, `create_gig`, `add_transaction`, `run_projection`, and `navigate_to(section)`. Tools that write data create drafts or need an in-chat confirmation click.
+- **UI guidance.** The guide chats know the UI map from `App UI Architecture.md`, distilled into config, so they can say "click *New Campaign* on the top right" and can emit deep-link buttons.
+- **Streaming.** Responses stream to the shared `<ChatPanel>` component.
+- **Memory.** Threads are stored per section. The Band Manager also keeps a rolling "manager notes" summary of the band's goals, decisions, and commitments, which is fed back into context.
+- **Cost controls.** Per-band monthly token budget and model selection by task, all set in config.
+
+---
+
+## 7. External Platform Integrations
+
+Each platform gets a connector with the same interface (`connect`, `sync`, `capabilities`) in `src/server/integrations/<platform>/`.
+
+| Platform | Read stats | Publish | Notes |
+|----------|-----------|---------|-------|
+| **Spotify Web API** | Artist followers, popularity, track popularity, catalog | — | Per-track **stream counts are not in the public API**. Use CSV import from Spotify for Artists. |
+| **YouTube Data / Analytics API** | Subscribers, views per video | Upload (later) | OAuth. |
+| **Instagram Graph API** (Business/Creator account) | Followers, post insights | Posts, reels | Requires a linked Facebook Page. Meta app review is needed for production. |
+| **Facebook Pages API** | Page insights | Posts | Same Meta app as Instagram. |
+| **TikTok** (Display + Content Posting API) | Profile and video stats | Video posts | App audit is required before posts can be public. |
+| **Bandcamp / DistroKid / CD Baby** | — | — | No public stats APIs. Use CSV import (sales and royalty reports) into TrackStatSnapshot and Transaction. |
+| **Gmail API / Resend** | Reply detection (Gmail, later) | Outreach emails | |
+| ~~X (Twitter)~~ | — | — | **Deferred** (paid API). On the Future Features list. |
+
+Platforms that need app review (Meta, TikTok) will start in development mode, limited to our own test accounts. We should start the review process early because it takes weeks.
+
+---
+
+## 8. Phased Roadmap
+
+Each phase ends with: working feature, tests, a new or updated `Features/` doc, updated architecture/UI/description docs, and a review with you before moving on.
+
+### Phase 0: Foundation
+- Scaffold Next.js + TypeScript + Tailwind at the repo root (`src/`), with ESLint and Prettier, and the dev server on port 18000.
+- Set up the config layer: `config/theme.ts` (light and dark tokens), `config/ui_config.ts`, `config/navigation.ts` (sidebar sections, labels, icons, routes), `config/site_metadata.ts` (including the "Made by Night Delay" credit), `config/ai_prompts.ts`, `config/integrations.ts`, `config/external_links.ts`. Add a lint rule or check that flags hardcoded color hex values and user-facing strings in `src/components` and `src/app`.
+- Build the theme system: CSS variables generated from config, light/dark toggle, and saved preference.
+- Build the app shell: collapsible left sidebar on desktop, bottom tab bar plus "More" drawer on mobile, top bar with **band switcher** and user menu, and the logo with the Night Delay credit.
+- Set up Neon Postgres, Prisma, and Auth.js. Onboarding flow: create account, then create or join a band. Membership roles.
+- Create `.env.example` with all Phase 0 variables (you'll be told which ones were added).
+- Build the shared components: Button (pill), Card (outlined), Table, Chart wrapper, Modal, Form fields, EmptyState, ThreeDotLoader, Calendar.
+- Seed script with Night Delay as the demo band.
+
+### Phase 1: Band Profile
+- Profile form: bio (short and long), genres, location, influences, goals, and links.
+- Members: CRUD.
+- Media library: upload to R2, tag, caption, preview, download. Supports photos, logos, audio, video, and PDFs (press kit).
+- "Profile completeness" meter. The AI depends on this data, so we nudge users to fill it in.
+- AI assist: "Write my bio" or "Tighten my bio" (first use of the AI service).
+- Auto-generated **EPK** (electronic press kit) page, shareable by public link, built from profile and media. Used by Direct Promotion and Gigs (booking pitches).
+
+### Phase 2: AI Core + Band Manager
+- AI service layer: Anthropic client, streaming, context builder, tool registry, and token budgeting.
+- `<ChatPanel>` component: streaming messages, markdown, tool-result cards, confirmation buttons, suggested prompts, and thread history. Reused by three sections.
+- **Band Manager** section: full-screen chat, thread list, and "manager notes" memory. Starter prompts such as "What should I focus on this month?" and "Build me a 90-day release plan".
+- Band Manager tools are read-only at first, and gain write tools as the other sections ship.
+
+### Phase 3: Music Manager
+- Catalog CRUD (releases and tracks) with artwork.
+- Spotify connection: search and link the artist, then sync catalog, followers, and popularity on a daily Inngest job.
+- CSV importers for Spotify for Artists, DistroKid, Bandcamp, and a generic template.
+- Track and release stats views: streams over time, by platform, and a comparison between tracks.
+- Band Manager tools: `get_track_stats`, `compare_tracks`.
+
+### Phase 4: Costs & Revenue
+- Transaction ledger: add, edit, filter, and categorize. Categories are set in `config/finance.ts`, such as recording, mixing/mastering, merch, ads, travel, gear; and streaming, sales, merch, gigs, licensing.
+- Dashboards: monthly spend vs. earnings, by category, net over time, revenue per release, and revenue per gig (filled in once Phase 5 ships).
+- **Projections tool.** Scenario builder with sliders and inputs for fan acquisition rate, stream-to-fan conversion, per-stream payout, merch attach rate, gigs per month, ticket price and sell-through, and ad spend. Shows projected revenue, costs, and break-even month, and saves and compares scenarios side by side. Defaults are set in config.
+- CSV import of royalty statements creates transactions automatically.
+- Band Manager tools: `add_transaction`, `run_projection`, `get_financial_summary`.
+
+### Phase 5: Gigs
+- **Venues:** CRUD with location, capacity, and notes. Linked booking contacts, shared with the Direct Promotion contact list (type `venue`, `booker`, `promoter`).
+- **Gig calendar and list:** month and list views, upcoming vs. past, and status chips (inquiry → hold → confirmed → played or cancelled).
+- **Booking pipeline:** Kanban by status. The AI drafts booking pitches to venues and bookers using the EPK, recent stats, and past draw at similar venues.
+- **Gig detail:** schedule (load-in, doors, set time and length), deal terms, tickets sold, merch sales, notes. Gig expenses and income are recorded as Transactions linked to the gig, so they show in Costs & Revenue automatically, along with per-gig profit and loss.
+- **Cross-links:** "Promote this gig" opens the Social generator with the gig preloaded, and gigs feed the Projections tool's "gigs per month" defaults from history.
+- Band Manager tools: `get_gigs`, `create_gig`, `draft_booking_pitch`, `get_gig_performance`.
+
+### Phase 6: Direct Promotion
+- Contacts CRM: add, import (CSV), tag, filter by type, genre fit, and region.
+- Campaigns: tied to a release, gig, or goal, with a pipeline board (Kanban): To pitch → Pitched → Followed up → Replied → Won/Lost.
+- AI pitch writer: personalized pitch per contact using the profile, release, EPK link, and the contact's notes. Supports batch drafting with per-email review.
+- Sending through Resend or Gmail (OAuth). Follow-up reminders and optional scheduled follow-ups, run as Inngest jobs.
+- **Direct Promotion Guide chat** in a side panel. Teaches the outreach process and how to use this UI, and can run tools.
+
+### Phase 7: Social Media Promotion
+- Platform connections: Instagram, Facebook, YouTube, TikTok.
+- **Batch post generator:** pick a goal (release hype, gig promo, behind-the-scenes), platforms, count, and tone. The AI generates drafts with platform-specific formats and lengths, and you attach media from the media library.
+- Content calendar: month and week views, drag to reschedule, and an approval queue. Gigs and releases are shown as reference events on the calendar.
+- Scheduler: an Inngest job publishes at the scheduled time, with retries, failure alerts, and a "post now" option.
+- Analytics: follower growth per platform, engagement by post, best time to post, and top-performing content types. Comparison charts and simple trend projections.
+- **Social Media Guide chat** in a side panel.
+
+### Phase 8: Settings, PWA, Polish
+- Settings: account, bands and membership (invite, roles), theme, connected platforms (connect, disconnect, sync status), AI preferences (tone, monthly budget), notifications, and data export.
+- PWA: manifest, icons, offline shell, add to home screen, and web push notifications where supported.
+- Accessibility pass, performance pass, error and empty states, and an onboarding tour.
+
+### Phase 9: Hardening and Launch Prep
+- Encrypt OAuth tokens at rest, add rate limiting and audit logging for outbound actions.
+- Playwright e2e for the core flows, plus load checks on the AI endpoints.
+- Error monitoring (e.g., Sentry) and production environment setup on Vercel.
+- Submit Meta and TikTok app reviews early (start during Phase 7 at the latest).
+
+---
+
+## 9. Decisions (answered 2026-12-08)
+
+| # | Question | Decision |
+|---|----------|----------|
+| Q1 | Mobile scope | **Responsive web + PWA.** No app-store builds planned. (The "games" entry in the initial description was a mistake and is being removed.) |
+| Q2 | Single or multiple bands per account | **Multi-band**, with a band switcher and membership roles. |
+| Q3 | Database / auth / hosting | **Neon Postgres + Prisma + Auth.js on Vercel**. R2 for storage, Inngest for jobs. |
+| Q4 | Web3 | **Not in v1.** On the Future Features list. |
+| Q5 | Gigs | **Its own sidebar section** (Phase 5). |
+| Q6 | LLM provider | **Claude.** |
+| Q7 | X (Twitter) | **Deferred.** |
+| Q8 | Branding | **BandManagerSuite for any band**, made by Night Delay. Night Delay's logo sets the style, with a "Made by Night Delay" credit. |
+
+---
+
+## 10. Documentation Deliverables (this planning step)
+
+- ✅ `Plans/1 - Initial Development Plan.md` (this file)
+- ✅ `App Software Architecture.md`
+- ✅ `App UI Architecture.md`
+- ✅ `App Full Description.md`
+- ✅ `App Future Features To-do List.md`
+- ⏳ `Features/*.md`: created as each feature is built (Phase 0 onward)

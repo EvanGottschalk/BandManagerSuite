@@ -1,0 +1,44 @@
+# App Full Description
+
+> **Status:** Describes the app as planned in `Plans/1 - Initial Development Plan.md`. Update as features ship. Per-feature detail lives in `docs/dev_notes/Features/`.
+
+## What it is
+BandManagerSuite is a professional management workspace for bands. It brings together the work a band manager, publicist, social media manager, and accountant would do: profile and press kit, outreach, social posting, music performance tracking, and finances. AI assistants plan and draft the work, and platform integrations carry it out and measure the results.
+
+It is built for any band. It was created by the band **Night Delay**, who also make custom software, and its look comes from the Night Delay logo.
+
+## Who it's for and why
+- **New bands** that don't know where to start. The Band Manager AI gives a concrete plan and teaches the process along the way.
+- **Growing independent bands** that know what to do but lack time. Batch post generation, scheduled posting, and AI-drafted pitches save hours each week.
+- **Managers of multiple acts** who need one place for every band's stats, money, and outreach.
+
+## Features
+
+### Band Profile
+The band's core information: bio, members, genres, location, influences, goals, links, and a media library (photos, logos, audio, video, press kit). It produces a shareable **EPK** page. Every AI feature reads the profile, so the more complete it is, the better the AI's output. A completeness meter encourages users to fill it in.
+
+### Band Manager
+A chat with an AI that acts like an experienced professional band manager. It knows the band's profile, catalog, streaming and social stats, finances, and outreach progress. It can answer questions ("Is it time to hire a publicist?"), build plans ("90-day plan for our next single"), and take actions: draft outreach, generate posts, log expenses, run projections. Every action needs the user's confirmation. It also keeps running notes on the band's goals and decisions.
+
+### Music Manager
+The band's catalog of releases and tracks, with performance stats per song: Spotify popularity and followers via API, plus streams and sales imported from Spotify for Artists, DistroKid, Bandcamp, and similar reports. Users can compare songs and see which ones are growing.
+
+### Gigs
+Everything about playing live. A venue list with capacity and booking contacts, a calendar of upcoming and past shows, and a booking pipeline that moves each gig from inquiry to hold, confirmed, and played. The AI drafts booking pitches to venues using the band's EPK and track record. Each gig records its schedule, deal terms, tickets sold, and merch sales. Its income and expenses flow into Costs & Revenue, so the band can see which shows actually make money. "Promote this gig" opens the social post generator with the gig already filled in.
+
+### Direct Promotion
+An outreach workspace for press, music reviewers, blogs, radio, and playlist curators. Users keep a contacts list, run campaigns (usually tied to a release), and track each contact on a pipeline board. The AI writes a personalized pitch for each contact. Users review the drafts and then send them, and follow-up reminders keep campaigns moving. A guide chat explains the outreach process and how to do each step in the app.
+
+### Social Media Promotion
+Tools for growing the band on social media. The batch generator creates many platform-ready posts at once, based on a goal and tone. A content calendar and approval queue handle scheduling, and approved posts publish automatically. Analytics show follower growth, engagement, best posting times, and top-performing content. A guide chat explains strategy and how to use the tools.
+
+### Costs & Revenue
+A ledger of expenses and income with categories, plus dashboards showing spend vs. earnings over time, by category, by release, and by gig. Gig income and expenses come in automatically from the Gigs section. The **Projections** tool lets users model scenarios (fan growth rate, streams per fan, payout rates, merch and ticket sales, ad spend) to estimate future revenue and break-even, and compare scenarios side by side.
+
+### Settings
+Account, bands and membership (invite members, assign roles), light/dark appearance, connected platforms, AI preferences (tone, budget), notifications, and data export.
+
+### Everywhere
+- Clean, futuristic design inspired by the Night Delay logo: black and cream, with purple and green accents, pill shapes, and thin outlines. Light and dark modes.
+- Fully responsive, with layouts tuned for both desktop and mobile. Installable on phones as a PWA.
+- Multi-band: one account can belong to several bands and switch between them.
