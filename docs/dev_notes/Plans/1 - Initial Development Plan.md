@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** Phase 0 built (2026-12-08). Waiting on a live database test before Phase 1 (see Phase 0 notes).
+**Status:** Phases 0 and 1 built (2026-12-08). Neither has been tested against a live database yet (see the open items under each phase). Phase 2 is next.
 **Created:** 2026-12-07 · **Updated:** 2026-12-08
 **Source:** `docs/dev_notes/App Initial Description.md`
 
@@ -165,7 +165,18 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - Build the shared components: Button (pill), Card (outlined), Table, Chart wrapper, Modal, Form fields, EmptyState, ThreeDotLoader, Calendar.
 - Seed script with Night Delay as the demo band.
 
-### Phase 1: Band Profile
+### Phase 1: Band Profile ✅ (built 2026-12-08)
+
+> **Where the build differs from this plan** (see `Features/2 - Band Profile (Details, Lineup, Media, EPK, AI Bio).md`):
+> - The section has three tabs: Details (`/profile`), Members (`/profile/members`), Media (`/profile/media`). The completeness meter and EPK controls sit beside the details form.
+> - Profile gained `tagline`, `contactEmail` (shown on the EPK), and `epkPublished`. The band name is editable on the Details tab.
+> - Storage has a driver layer: **R2** for production and a **local** driver (files in `.data/uploads`, HMAC-signed URLs) for development only, so the media library can be tested without a Cloudflare account. Uploads go straight from the browser to storage with signed URLs; large files never pass through server functions.
+> - The EPK is opt-in: an owner publishes it, and it lives at `/epk/<band slug>`. Media appear on it only when marked "Include in press kit".
+> - Lineup members are a separate model (`BandMember`) from app users (`Membership`). Member photos are deferred.
+> - The AI layer is minimal (`src/server/ai/`: client, band-context builder, bio writer). Phase 2 grows it into the full service (streaming, tools, token budgeting).
+> - Not built: image thumbnails (images display at original size, scaled by CSS), seeking in audio/video under the local driver (no HTTP range support), per-user AI rate limits (Phase 9).
+> - **Open item:** like Phase 0, nothing here has been tested against a live database, R2, or the Anthropic API yet. Typecheck, lint, 49 unit tests, production build, and a route smoke test pass.
+
 - Profile form: bio (short and long), genres, location, influences, goals, and links.
 - Members: CRUD.
 - Media library: upload to R2, tag, caption, preview, download. Supports photos, logos, audio, video, and PDFs (press kit).
@@ -252,4 +263,5 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - ✅ `App Full Description.md`
 - ✅ `App Future Features To-do List.md`
 - ✅ `Features/1 - App Foundation (Shell, Theme, Sign-in, Bands).md` (Phase 0)
+- ✅ `Features/2 - Band Profile (Details, Lineup, Media, EPK, AI Bio).md` (Phase 1)
 - ⏳ More `Features/*.md` files as each feature is built

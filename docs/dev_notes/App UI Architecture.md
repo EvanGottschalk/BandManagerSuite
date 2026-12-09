@@ -1,6 +1,6 @@
 # App UI Architecture
 
-> **Status:** The shell, sign-in, onboarding, and section placeholders are built (Phase 0). Section sub-views are still planned. The AI guide chats are also given this map so they can direct users around the UI.
+> **Status:** The shell, sign-in, onboarding, and section placeholders are built (Phase 0). Band Profile and the public EPK are built (Phase 1). Other sections' sub-views are still planned. The AI guide chats are also given this map so they can direct users around the UI.
 
 ## 1. Shell ✅
 
@@ -34,7 +34,7 @@ Desktop (≥ lg, 1024px)                           Mobile (< lg)
 
 ## 2. Routes & Screens
 
-Every section route exists today as a placeholder ("Coming in Phase N"). The sub-views listed are planned.
+Routes marked ✅ are built. Every other section route exists as a placeholder ("Coming in Phase N"), and the sub-views listed for it are planned.
 
 | Route | Screen | Sub-views |
 |-------|--------|-----------|
@@ -42,8 +42,8 @@ Every section route exists today as a placeholder ("Coming in Phase N"). The sub
 | `/signin` | Sign in ✅ | Google · email magic link · dev login (each shown only if configured) |
 | `/signin/check-email` | "Check your email" after requesting a magic link ✅ | |
 | `/onboarding` | Create band: name, based in, genres ✅ | Shown when the user has no band. `?new=1` adds another band. |
-| `/profile` | Band Profile | Overview · Members · Media Library · EPK preview |
-| `/epk/[slug]` | Public EPK | Public, no shell |
+| `/profile` | Band Profile ✅ | Tabs: **Details** (`/profile`: form, AI bio, completeness meter, EPK card) · **Members** (`/profile/members`) · **Media** (`/profile/media`) |
+| `/epk/[slug]` | Public EPK ✅ | Public, no shell, no sign-in. 404 unless an owner published it. |
 | `/manager` | Band Manager chat | Thread list (left/drawer) · Chat · Manager notes |
 | `/music` | Music Manager | Catalog grid/list · `/music/[releaseId]` · `/music/track/[trackId]` stats · Import |
 | `/gigs` | Gigs | Calendar · List (upcoming/past) · Booking pipeline · Venues · `/gigs/[gigId]` detail · `/gigs/venues/[venueId]` |
@@ -66,12 +66,21 @@ Every section route exists today as a placeholder ("Coming in Phase N"). The sub
 | Social Calendar | Gigs, Music | Gigs and release dates are shown as reference events |
 | Settings → Connections | Music, Social, Direct | Empty states in those sections link to the connection they need |
 | Finance → Projections | Band Manager | "Ask the manager about this scenario" sends the scenario into chat |
-| Onboarding | Band Profile | Partial profile. A completeness meter on Profile prompts the user to finish. |
+| Onboarding | Band Profile | Partial profile. A completeness meter on Profile prompts the user to finish. ✅ |
+| Band Profile → saved profile + lineup | AI bio writer (Phase 1), all AI personas (Phase 2+) | `buildBandContext()` turns the profile into prompt context ✅ |
 | Signed-out visit to any section | `/signin` | Server redirect from the `(app)` layout ✅ |
 | Signed in, no band | `/onboarding` | Server redirect from the `(app)` layout ✅ |
 
 ## 4. Shared UI Patterns
 - **Built (Phase 0):** `Button` (pill: primary, secondary, ghost, danger), `Card` (outlined), `TextField`, `EmptyState`, `ThreeDotLoader`, `NavDots`, `PageHeader`, `Wordmark`, `MadeByCredit`, `CenteredFrame` (sign-in, onboarding, and error pages).
+- **Built (Phase 1):**
+  - `TextArea`, `Notice` (error, success, and info boxes), and shared field styles.
+  - `Modal`: a centered dialog on desktop and a bottom sheet on phones.
+  - A **pill tab bar** pattern for section sub-pages (`ProfileTabs`).
+  - **Filter chips** with counts (media library).
+  - A **two-step delete**: a trash icon, then "Confirm", instead of browser confirm dialogs.
+  - A **sticky save bar** on long forms, which sits above the mobile tab bar.
+  - `MediaPreview`: image, player, or icon, depending on the media kind.
 - **ChatPanel:** one component in three modes: full-page (Band Manager), side panel (desktop guides), and bottom sheet (mobile guides).
 - **Confirmation cards:** shown for any AI write action or outbound action.
 - **Empty states:** each includes a primary CTA and an "Ask the AI" shortcut.

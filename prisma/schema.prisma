@@ -1,5 +1,5 @@
 // BandManagerSuite database schema.
-// Phase 0: auth (Auth.js models), bands, memberships, and the band profile core.
+// Phase 0: auth (Auth.js models), bands, memberships. Phase 1: band profile, lineup, media library.
 // See docs/dev_notes/Plans/1 - Initial Development Plan.md §5 for the full target model.
 
 generator client {
@@ -27,6 +27,7 @@ model User {
   accounts        Account[]
   sessions        Session[]
   memberships     Membership[]
+  mediaUploads    MediaAsset[]
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 }
@@ -89,6 +90,8 @@ model Band {
   name        String
   profile     BandProfile?
   memberships Membership[]
+  lineup      BandMember[]
+  media       MediaAsset[]
   activeFor   User[]       @relation("ActiveBand")
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
@@ -107,20 +110,76 @@ model Membership {
   @@index([bandId])
 }
 
-// Core profile fields collected at onboarding. Phase 1 expands this
-// (members, media library, EPK).
+// The band's single source of truth. Every AI feature reads from it.
+// `links` is an object keyed by platform id from config/band_profile.ts (LINK_PLATFORMS).
 model BandProfile {
-  id         String   @id @default(cuid())
-  bandId     String   @unique
-  band       Band     @relation(fields: [bandId], references: [id], onDelete: Cascade)
-  bioShort   String?
-  bioLong    String?
-  genres     String[]
-  location   String?
-  formedYear Int?
-  influences String?
-  goals      String?
-  links      Json     @default("{}")
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id           String   @id @default(cuid())
+  bandId       String   @unique
+  band         Band     @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  tagline      String?
+  bioShort     String?
+  bioLong      String?
+  genres       String[]
+  location     String?
+  formedYear   Int?
+  influences   String?
+  goals        String?
+  contactEmail String? // Booking / press contact shown on the public EPK
+  links        Json     @default("{}")
+  epkPublished Boolean  @default(false) // Public EPK page at /epk/<band slug>
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// A person in the band's lineup (not an app user; see Membership for that).
+model BandMember {
+  id        String   @id @default(cuid())
+  bandId    String
+  band      Band     @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  name      String
+  role      String? // Instruments / role, e.g. "Vocals, guitar"
+  bio       String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([bandId, sortOrder])
+}
+
+// -----------------------------------------------------------------------------
+// Media library (files live in object storage: R2 in production)
+// -----------------------------------------------------------------------------
+
+enum MediaKind {
+  photo
+  logo
+  audio
+  video
+  document
+}
+
+enum MediaStatus {
+  pending // Upload URL issued, file not confirmed yet
+  ready
+}
+
+model MediaAsset {
+  id           String      @id @default(cuid())
+  bandId       String
+  band         Band        @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  kind         MediaKind
+  status       MediaStatus @default(pending)
+  storageKey   String      @unique
+  fileName     String
+  contentType  String
+  sizeBytes    Int
+  caption      String?
+  tags         String[]
+  inEpk        Boolean     @default(false) // Shown / downloadable on the public EPK
+  uploadedById String?
+  uploadedBy   User?       @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([bandId, status, kind])
 }
