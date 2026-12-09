@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** Decisions made (see §9). Ready to begin Phase 0.
+**Status:** Phase 0 built (2026-12-08). Waiting on a live database test before Phase 1 (see Phase 0 notes).
 **Created:** 2026-12-07 · **Updated:** 2026-12-08
 **Source:** `docs/dev_notes/App Initial Description.md`
 
@@ -146,7 +146,16 @@ Platforms that need app review (Meta, TikTok) will start in development mode, li
 
 Each phase ends with: working feature, tests, a new or updated `Features/` doc, updated architecture/UI/description docs, and a review with you before moving on.
 
-### Phase 0: Foundation
+### Phase 0: Foundation ✅ (built 2026-12-08)
+
+> **Where the build differs from this plan** (see `Features/1 - App Foundation (Shell, Theme, Sign-in, Bands).md`):
+> - `config/ai_prompts.ts`, `config/integrations.ts`, `config/finance.ts`, and `config/gigs.ts` are deferred to the phases that first use them. Added instead: `config/copy.ts` (all UI text), `config/fonts.ts` (next/font), `config/auth.ts`, and `config/demo_data.ts`.
+> - The Table, Chart wrapper, Calendar, and Modal components are deferred to their first consumers (Phases 3, 3, 5, and 1). Phase 0 built Button, Card, TextField, EmptyState, ThreeDotLoader, and NavDots.
+> - "Create or join band" is currently create-only. Joining by invite moves to Phase 8 (Settings → Bands & Members).
+> - The top bar has no page title (each page has its own header). The theme picker is in the account menu.
+> - Route protection happens on the server in the `(app)` layout, not in a proxy/middleware.
+> - **Open item:** sign-in, onboarding, band switching, and theme saving have not been tested against a live database yet (no local Postgres could be started in this session). Typecheck, lint, 24 unit tests, production build, and a dev-server smoke test all pass.
+
 - Scaffold Next.js + TypeScript + Tailwind at the repo root (`src/`), with ESLint and Prettier, and the dev server on port 18000.
 - Set up the config layer: `config/theme.ts` (light and dark tokens), `config/ui_config.ts`, `config/navigation.ts` (sidebar sections, labels, icons, routes), `config/site_metadata.ts` (including the "Made by Night Delay" credit), `config/ai_prompts.ts`, `config/integrations.ts`, `config/external_links.ts`. Add a lint rule or check that flags hardcoded color hex values and user-facing strings in `src/components` and `src/app`.
 - Build the theme system: CSS variables generated from config, light/dark toggle, and saved preference.
@@ -242,4 +251,5 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - ✅ `App UI Architecture.md`
 - ✅ `App Full Description.md`
 - ✅ `App Future Features To-do List.md`
-- ⏳ `Features/*.md`: created as each feature is built (Phase 0 onward)
+- ✅ `Features/1 - App Foundation (Shell, Theme, Sign-in, Bands).md` (Phase 0)
+- ⏳ More `Features/*.md` files as each feature is built

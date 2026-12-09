@@ -1,87 +1,131 @@
 # App Software Architecture
 
-> **Status:** Target architecture from `Plans/1 - Initial Development Plan.md`. No application code exists yet. Update this file as each phase lands and mark sections ✅ once implemented.
+> **Status:** Phase 0 (foundation) is built. ✅ marks what exists, and anything unmarked is still the target design from `Plans/1 - Initial Development Plan.md`. Per-feature technical detail lives in `docs/dev_notes/Features/`.
 
 ## 1. High-Level Overview
 
 ```
 ┌────────────────────────────────────── Client (browser / installed PWA) ────────────────────────────────┐
-│ Next.js App Router pages + React components  ←  config/*.ts (theme, labels, nav, ui sizing)            │
+│ Next.js App Router pages + React components  ←  config/*.ts (theme, copy, nav, ui sizing)              │
 │ Shared: AppShell (Sidebar/TabBar), ChatPanel, Charts, Tables, Forms                                    │
 └───────────────────────────────┬────────────────────────────────────────────────────────────────────────┘
                                 │ Server Actions / Route Handlers (streaming for AI)
 ┌───────────────────────────────▼────────────────────────────────────────────────────────────────────────┐
 │ Server (Next.js, Node runtime)                                                                         │
-│  ├─ src/server/domain/*        business logic per section (profile, music, gigs, finance, outreach,    │
-│  │                             social)                                                                 │
+│  ├─ src/auth.ts                Auth.js config ✅                                                        │
+│  ├─ src/server/auth/*          session helpers, band access guard, sign-in actions ✅                   │
+│  ├─ src/server/<domain>/*      business logic per section (bands ✅, theme ✅, profile, music, gigs,    │
+│  │                             finance, outreach, social)                                              │
 │  ├─ src/server/ai/*            Claude client, personas, context builder, tool registry, budgeting      │
-│  ├─ src/server/integrations/*  platform connectors (spotify, youtube, meta, tiktok, x, gmail, csv)     │
-│  ├─ src/server/jobs/*          scheduled/background jobs (stat sync, post publishing, follow-ups)      │
-│  └─ src/server/db/*            Prisma client                                                           │
+│  ├─ src/server/integrations/*  platform connectors (spotify, youtube, meta, tiktok, gmail, csv)        │
+│  ├─ src/server/jobs/*          Inngest functions (stat sync, post publishing, follow-ups)              │
+│  └─ src/server/db/client.ts    Prisma client ✅                                                         │
 └───────┬───────────────────────┬───────────────────────────┬───────────────────────────┬────────────────┘
         │                       │                           │                           │
  Neon PostgreSQL         Cloudflare R2            Anthropic API           Platform APIs + Email
                                                                           (+ Inngest for jobs)
 ```
 
-## 2. Repository Layout (planned)
+## 2. Versions (pinned 2026-12-08)
+
+| Package | Version | Note |
+|---------|---------|------|
+| next | 16.5.1 | Turbopack. `middleware.ts` is now `proxy.ts` (not used). `next lint` was removed, so lint runs `eslint .` |
+| react / react-dom | 19.3.1 | |
+| typescript | 6.0.3 | `eslint-config-next` 16 requires a version below 6.1, so not TS 7 |
+| tailwindcss | 4.3 | CSS-first config (`@theme` in globals.css), no tailwind.config |
+| prisma / @prisma/client | 7.10.1 | Stable (`latest` on npm is an 8.0 RC). New `prisma-client` generator, `prisma.config.ts`, and a driver adapter (`@prisma/adapter-pg`) |
+| next-auth | 5.0.0-beta.32 | Auth.js v5. Still tagged beta, but it's the line that supports Next 16 |
+| eslint | 10 | Flat config |
+| vitest | 5.1 | |
+
+Next.js 16 ships its own docs at `node_modules/next/dist/docs/`. Check them before relying on older Next.js knowledge. `next dev` also writes an `AGENTS.md` pointing there.
+
+Known audit warning: `npm audit` reports a high-severity ReDoS in `effect`, pulled in by the **Prisma CLI** (a dev tool, not runtime code). The only "fix" downgrades Prisma to 6, so we're waiting for a Prisma patch instead.
+
+## 3. Repository Layout
 
 ```
-/config                 All literal values (Config Paradigm). Imported by src via the "@config/*" alias.
-  theme.ts              Light/dark color tokens, fonts, radii, border widths
-  ui_config.ts          Component sizing/spacing/behavior
-  navigation.ts         Sidebar sections: id, label, icon, route, order, mobile placement
-  site_metadata.ts      Title, description, OG, PWA manifest values, "Made by Night Delay" credit
-  ai_prompts.ts         Persona system prompts, starter prompts, model IDs per task, token budgets
-  integrations.ts       Platform endpoints, scopes, sync intervals, feature flags
-  finance.ts            Transaction categories, projection defaults (per-stream payouts, etc.)
-  gigs.ts               Gig statuses, deal types, billing types, calendar settings
-  external_links.ts     Outbound links
+/config                     All literal values (Config Paradigm). Imported via the "@config/*" alias. ✅
+  theme.ts                  Color tokens (dark/light), shape tokens, theme cookie/default/media queries ✅
+  fonts.ts                  next/font setup (requires literal options, so it lives in config) ✅
+  ui_config.ts              Layout sizes, loader timing, icon sizes, form limits, sidebar cookie ✅
+  navigation.ts             Sections: label, route, icon, group, mobile placement, description, phase ✅
+  copy.ts                   All user-facing UI text ✅
+  auth.ts                   Auth routes, provider ids, email "from" ✅
+  site_metadata.ts          Title, description, wordmark, "Made by Night Delay" credit ✅
+  external_links.ts         Outbound links (NIGHT_DELAY_URL) ✅
+  demo_data.ts              Seed data ✅
+  ai_prompts.ts             (Phase 1–2) Personas, starter prompts, model IDs, token budgets
+  integrations.ts           (Phase 3+) Platform endpoints, scopes, sync intervals
+  finance.ts                (Phase 4) Transaction categories, projection defaults
+  gigs.ts                   (Phase 5) Gig statuses, deal types, billing types
+  EXAMPLE - *.ts            Reference files from another project (excluded from TS/lint)
 /src
-  /app                  Routes (see App UI Architecture.md)
-  /components           Presentational + shared components (no literals)
-  /server               Server-only code (domain, ai, integrations, jobs, db)
-  /lib                  Shared client/server utilities, types, zod schemas
-/prisma                 schema.prisma + migrations
-/public                 Static assets (logo, icons)
-/tests                  Vitest unit + Playwright e2e
-/docs/dev_notes         Documentation
+  /app                      Routes (see App UI Architecture.md) ✅
+    (app)/                  Signed-in, band-scoped sections, wrapped in AppShell ✅
+  /components               ui/, brand/, shell/, sections/, onboarding/ ✅ (no literals, enforced by lint)
+  /server                   Server-only code: auth/, bands/, theme/, db/ ✅
+  /lib                      Shared helpers: theme/css, slug, genres, navigation, metadata, cn, client/dom ✅
+  /generated/prisma         Generated Prisma client (gitignored, created by `npm install`)
+  auth.ts                   Auth.js entry point ✅
+/prisma                     schema.prisma, seed.ts ✅ (migrations/ is created when you first run db:migrate)
+/tests                      Vitest unit tests ✅
+/docs/dev_notes             Documentation
 ```
 
-## 3. Key Subsystems
+## 4. Key Subsystems
 
-### 3.1 Config & Theming
-- `config/theme.ts` exports `light` and `dark` token sets. A build-time or root-layout step converts them into CSS variables (`--color-bg`, `--color-accent-purple`, …). Tailwind's theme maps to those variables.
-- Theme preference: stored on the user record, with a `localStorage` mirror to avoid a flash on load.
-- A lint check flags hex colors, `http(s)://` URLs, and user-facing string literals in `src/components` and `src/app`.
+### 4.1 Config & Theming ✅
+- `config/theme.ts` holds the `dark` and `light` color token sets plus shape tokens. `src/lib/theme/css.ts` emits them as `--bms-*` CSS variables in a `<style>` tag in the root layout. `globals.css` maps them onto Tailwind color names. Layout sizes from `ui_config.ts` are emitted the same way (e.g. `w-(--bms-sidebar-width)`).
+- Theme preference is saved in a `bms-theme` cookie, which the server reads to set `<html data-theme>`, so there's no flash. It's also saved to `User.themePreference`. "System" follows the OS through a CSS media query.
+- **Lint enforcement** (`eslint.config.mjs`, applies to `src/app` and `src/components`):
+  - Fails on hex, rgb, and hsl color literals, and on Tailwind arbitrary hex colors like `bg-[#123456]`
+  - Fails on `http(s)://` URLs
+  - Fails on raw JSX text (`react/jsx-no-literals`)
+- **Convention.** Tailwind utility classes for spacing and layout (`px-4`, `gap-3`) are allowed in components. Colors must use theme tokens, and component-specific sizes and timings go in `ui_config.ts`. Developer-facing strings (error class names, log text) may stay in server code. Anything a user sees goes in config.
 
-### 3.2 Auth & Tenancy
-- Auth.js sessions. Data is scoped by `bandId`, and every domain query goes through a `requireBandAccess(bandId, role)` guard.
-- Roles: `owner`, `member`, `viewer`.
+### 4.2 Auth & Tenancy ✅
+- Auth.js v5 with the Prisma adapter and **JWT sessions**. Providers are enabled by env vars: Google, Resend magic link, and a dev-only Credentials login (never in production builds).
+- Protection happens on the server in `src/app/(app)/layout.tsx` through `getBandContext()`. There's no proxy/middleware.
+- Tenancy: `User ──< Membership(role) >── Band`. `User.activeBandId` selects the band the UI is scoped to. All band-scoped data access goes through `requireBandAccess(userId, bandId, minRole)` (roles rank owner > member > viewer).
+- Full details: `Features/1 - App Foundation (Shell, Theme, Sign-in, Bands).md`.
 
-### 3.3 AI Service (`src/server/ai`)
+### 4.3 AI Service (`src/server/ai`), Phase 2
 - `client.ts`: Anthropic SDK wrapper (streaming, retries). Model IDs come from `config/ai_prompts.ts`.
-- `personas/*`: each persona defines its system prompt, allowed tools, and the context slices it needs.
-- `context/*`: slice builders (profile, catalog, stats trends, finance summary, outreach pipeline, social calendar, manager notes) with per-slice token caps.
-- `tools/*`: typed tool definitions (zod schemas) and handlers that call domain services. Write tools return a `pending_confirmation` result, and the UI shows Confirm/Cancel.
-- `budget.ts`: per-band monthly token accounting and limit enforcement.
+- `personas/*`: each persona has a system prompt, a list of allowed tools, and the context slices it needs.
+- `context/*`: slice builders (profile, catalog, stats trends, gigs, finance summary, outreach pipeline, social calendar, manager notes), each with a token cap.
+- `tools/*`: typed tool definitions (zod) with handlers that call domain services. Write tools return `pending_confirmation`, so the user confirms before anything changes.
+- `budget.ts`: per-band monthly token accounting.
 
-### 3.4 Integrations (`src/server/integrations`)
-- Common interface: `connect()`, `disconnect()`, `sync(since)`, `publish?(post)`, `capabilities`.
-- OAuth tokens are encrypted at rest (AES-GCM, key from env).
-- Results are written as `*StatSnapshot` rows (time series). Charts and AI read from snapshots, never from live API calls.
-- CSV importers are treated as integrations with column-mapping profiles in config.
+### 4.4 Integrations (`src/server/integrations`), Phase 3+
+- Every integration shares one interface: `connect()`, `disconnect()`, `sync(since)`, `publish?(post)`, `capabilities`.
+- OAuth tokens are encrypted at rest (AES-GCM, key from env). Results are saved as `*StatSnapshot` time series. CSV importers count as integrations.
 
-### 3.5 Jobs (`src/server/jobs`)
-- Daily stat sync per connection, publishing posts at `scheduled_for`, outreach follow-up reminders, gig reminders, and the monthly AI budget reset.
-- Runner: **Inngest**. It runs on Vercel serverless with no separate worker or Redis.
+### 4.5 Jobs (`src/server/jobs`), Phase 3+
+- Inngest functions: daily stat sync, publishing scheduled posts, outreach follow-ups, gig reminders, and the monthly AI budget reset.
 
-### 3.6 Data Model
-See `Plans/1 - Initial Development Plan.md` §5. The canonical source will be `prisma/schema.prisma` once created.
-
-## 4. Environment Variables (planned)
-Added to `.env.example` as each phase needs them: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID/SECRET`, `ANTHROPIC_API_KEY`, `R2_*`, `TOKEN_ENCRYPTION_KEY`, `SPOTIFY_CLIENT_ID/SECRET`, `GOOGLE_YOUTUBE_*`, `META_APP_ID/SECRET`, `TIKTOK_CLIENT_KEY/SECRET`, `RESEND_API_KEY`, `INNGEST_EVENT_KEY/SIGNING_KEY`.
+### 4.6 Data Model
+The canonical source is `prisma/schema.prisma`. Phase 0 includes the Auth.js models, `Band`, `Membership`, and `BandProfile`. The full target is in Plan §5.
 
 ## 5. Local Development
-- Dev server on **localhost:18000**. Playwright and other test servers use 18001–18099.
+
+```bash
+npm install                 # also generates the Prisma client
+cp .env.example .env        # then fill in DATABASE_URL, AUTH_SECRET, and AUTH_DEV_LOGIN=true
+npm run db:push             # create tables (or: npm run db:migrate -- --name init, to start migration history)
+npm run db:seed             # dev user + Night Delay
+npm run dev                 # http://localhost:18000
+```
+
+- Ports: the dev server uses **18000** and Prisma Studio uses **18005** (`npm run db:studio`). Other test servers use 18001–18099.
+- Local Postgres options:
+  - **Neon dev branch** (simplest; matches production)
+  - **Docker**, with Docker Desktop running: `docker run -d --name bms-pg -e POSTGRES_USER=bms -e POSTGRES_PASSWORD=bms -e POSTGRES_DB=bms -p 18010:5432 postgres:17-alpine`, then `DATABASE_URL=postgresql://bms:bms@localhost:18010/bms`
+  - `prisma dev` is **not** suitable, because it ignores port flags and binds outside 18000–18099.
+- Checks: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
 - Every localhost process is stopped after testing.
+
+## 6. Environment Variables
+See `.env.example`. Current: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET`, `AUTH_RESEND_KEY`, `AUTH_DEV_LOGIN`.
+Later phases add: `ANTHROPIC_API_KEY`, `R2_*`, `TOKEN_ENCRYPTION_KEY`, `SPOTIFY_CLIENT_ID/SECRET`, `GOOGLE_YOUTUBE_*`, `META_APP_ID/SECRET`, `TIKTOK_CLIENT_KEY/SECRET`, `RESEND_API_KEY`, `INNGEST_EVENT_KEY/SIGNING_KEY`.

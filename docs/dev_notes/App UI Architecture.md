@@ -1,14 +1,14 @@
 # App UI Architecture
 
-> **Status:** Planned UI map from `Plans/1 - Initial Development Plan.md`. Update as screens are built. The AI guide chats are also given this map so they can direct users around the UI.
+> **Status:** The shell, sign-in, onboarding, and section placeholders are built (Phase 0). Section sub-views are still planned. The AI guide chats are also given this map so they can direct users around the UI.
 
-## 1. Shell
+## 1. Shell ✅
 
 ```
-Desktop (≥ lg)                                   Mobile (< lg)
+Desktop (≥ lg, 1024px)                           Mobile (< lg)
 ┌──────────┬──────────────────────────────┐      ┌──────────────────────────┐
-│ Logo     │ Top bar: page title · band   │      │ Top bar: ☰ · title · 👤   │
-│──────────│ switcher · theme · user menu │      ├──────────────────────────┤
+│ Wordmark │ Top bar: band switcher ·     │      │ Top bar: BMS · band · 👤  │
+│──────────│ account menu (theme inside)  │      ├──────────────────────────┤
 │ Band     │──────────────────────────────│      │                          │
 │ Profile  │                              │      │      Section content     │
 │ Band Mgr │       Section content        │      │                          │
@@ -26,15 +26,22 @@ Desktop (≥ lg)                                   Mobile (< lg)
 └──────────┴──────────────────────────────┘
 ```
 
-- The sidebar collapses to icons only. The active item is marked with the three-dot motif.
-- Mobile tab bar, set in `config/navigation.ts`: Band Manager, Music, Gigs, Social, and **More** (Band Profile, Direct Promotion, Costs & Revenue, Settings).
-- Band switcher (top bar): lists the user's bands plus "Create / join band". Switching re-scopes every section.
+- The sidebar collapses to icons only, with a toggle at the bottom. The state is remembered in a cookie. The active item gets a purple pill highlight and the three-dot motif.
+- The page title is not shown in the top bar. Each page shows its own `PageHeader` (italic title + description).
+- Mobile tab bar, set in `config/navigation.ts` (`mobile: 'tab' | 'more'`): Manager, Music, Gigs, Social, and **More**. More opens a bottom sheet with Band Profile, Direct Promotion, Costs & Revenue, and Settings. The active tab shows three dots above its icon.
+- Band switcher (top bar): lists the user's bands and their roles, plus "Create a band" (`/onboarding?new=1`). Switching re-scopes every section. Joining a band by invite comes in Phase 8.
+- Account menu (avatar): name and email, Theme (Dark / Light / System), and Sign out.
 
 ## 2. Routes & Screens
 
+Every section route exists today as a placeholder ("Coming in Phase N"). The sub-views listed are planned.
+
 | Route | Screen | Sub-views |
 |-------|--------|-----------|
-| `/onboarding` | Create account, then create or join band, then quick profile | Shown on first sign-in only |
+| `/` | Redirects to `/manager` (`DEFAULT_ROUTE`) ✅ | |
+| `/signin` | Sign in ✅ | Google · email magic link · dev login (each shown only if configured) |
+| `/signin/check-email` | "Check your email" after requesting a magic link ✅ | |
+| `/onboarding` | Create band: name, based in, genres ✅ | Shown when the user has no band. `?new=1` adds another band. |
 | `/profile` | Band Profile | Overview · Members · Media Library · EPK preview |
 | `/epk/[slug]` | Public EPK | Public, no shell |
 | `/manager` | Band Manager chat | Thread list (left/drawer) · Chat · Manager notes |
@@ -60,8 +67,11 @@ Desktop (≥ lg)                                   Mobile (< lg)
 | Settings → Connections | Music, Social, Direct | Empty states in those sections link to the connection they need |
 | Finance → Projections | Band Manager | "Ask the manager about this scenario" sends the scenario into chat |
 | Onboarding | Band Profile | Partial profile. A completeness meter on Profile prompts the user to finish. |
+| Signed-out visit to any section | `/signin` | Server redirect from the `(app)` layout ✅ |
+| Signed in, no band | `/onboarding` | Server redirect from the `(app)` layout ✅ |
 
 ## 4. Shared UI Patterns
+- **Built (Phase 0):** `Button` (pill: primary, secondary, ghost, danger), `Card` (outlined), `TextField`, `EmptyState`, `ThreeDotLoader`, `NavDots`, `PageHeader`, `Wordmark`, `MadeByCredit`, `CenteredFrame` (sign-in, onboarding, and error pages).
 - **ChatPanel:** one component in three modes: full-page (Band Manager), side panel (desktop guides), and bottom sheet (mobile guides).
 - **Confirmation cards:** shown for any AI write action or outbound action.
 - **Empty states:** each includes a primary CTA and an "Ask the AI" shortcut.

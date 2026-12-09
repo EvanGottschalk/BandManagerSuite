@@ -1,0 +1,79 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens. The VALUES live in config/theme.ts and config/ui_config.ts and are
+ * emitted as --bms-* variables by src/lib/theme/css.ts (rendered in the root layout).
+ * This block only maps them onto Tailwind names, so `bg-surface`, `text-fg-muted`,
+ * `border-line`, `bg-purple/20`, `rounded-card`, etc. work and switch with the theme.
+ * Every color key in config/theme.ts must appear here (enforced by tests/theme.test.ts).
+ */
+@theme inline {
+  --color-canvas: var(--bms-canvas);
+  --color-surface: var(--bms-surface);
+  --color-surface-raised: var(--bms-surface-raised);
+  --color-surface-hover: var(--bms-surface-hover);
+  --color-line: var(--bms-line);
+  --color-line-strong: var(--bms-line-strong);
+  --color-fg: var(--bms-fg);
+  --color-fg-muted: var(--bms-fg-muted);
+  --color-fg-subtle: var(--bms-fg-subtle);
+  --color-purple: var(--bms-purple);
+  --color-purple-hover: var(--bms-purple-hover);
+  --color-purple-soft: var(--bms-purple-soft);
+  --color-purple-glow: var(--bms-purple-glow);
+  --color-on-purple: var(--bms-on-purple);
+  --color-green: var(--bms-green);
+  --color-green-soft: var(--bms-green-soft);
+  --color-on-green: var(--bms-on-green);
+  --color-danger: var(--bms-danger);
+  --color-danger-soft: var(--bms-danger-soft);
+  --color-overlay: var(--bms-overlay);
+
+  --radius-card: var(--bms-radius-card);
+  --radius-control: var(--bms-radius-control);
+
+  --font-sans: var(--bms-font-brand), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Thin pill outline, echoing the Night Delay logo border. Pair with a border color class. */
+@utility border-brand {
+  border-width: var(--bms-border-width-brand);
+  border-style: solid;
+}
+
+@layer base {
+  html {
+    background-color: var(--bms-canvas);
+    color: var(--bms-fg);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100dvh;
+  }
+
+  ::selection {
+    background-color: var(--bms-purple-soft);
+  }
+}
+
+/* Three-dot pulse (ThreeDotLoader). Timing comes from config via inline styles. */
+@keyframes bms-dot-pulse {
+  0%,
+  70%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bms-dot {
+    animation: none !important;
+    opacity: 0.7;
+  }
+}

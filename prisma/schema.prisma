@@ -1,0 +1,126 @@
+// BandManagerSuite database schema.
+// Phase 0: auth (Auth.js models), bands, memberships, and the band profile core.
+// See docs/dev_notes/Plans/1 - Initial Development Plan.md §5 for the full target model.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// -----------------------------------------------------------------------------
+// Auth.js models (shape required by @auth/prisma-adapter)
+// -----------------------------------------------------------------------------
+
+model User {
+  id              String          @id @default(cuid())
+  name            String?
+  email           String?         @unique
+  emailVerified   DateTime?
+  image           String?
+  themePreference ThemePreference @default(system)
+  activeBandId    String?
+  activeBand      Band?           @relation("ActiveBand", fields: [activeBandId], references: [id], onDelete: SetNull)
+  accounts        Account[]
+  sessions        Session[]
+  memberships     Membership[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@id([provider, providerAccountId])
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+// -----------------------------------------------------------------------------
+// Bands & tenancy
+// -----------------------------------------------------------------------------
+
+enum ThemePreference {
+  dark
+  light
+  system
+}
+
+enum MembershipRole {
+  owner
+  member
+  viewer
+}
+
+model Band {
+  id          String       @id @default(cuid())
+  slug        String       @unique
+  name        String
+  profile     BandProfile?
+  memberships Membership[]
+  activeFor   User[]       @relation("ActiveBand")
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model Membership {
+  id        String         @id @default(cuid())
+  userId    String
+  bandId    String
+  role      MembershipRole @default(member)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  band      Band           @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now())
+
+  @@unique([userId, bandId])
+  @@index([bandId])
+}
+
+// Core profile fields collected at onboarding. Phase 1 expands this
+// (members, media library, EPK).
+model BandProfile {
+  id         String   @id @default(cuid())
+  bandId     String   @unique
+  band       Band     @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  bioShort   String?
+  bioLong    String?
+  genres     String[]
+  location   String?
+  formedYear Int?
+  influences String?
+  goals      String?
+  links      Json     @default("{}")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
