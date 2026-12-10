@@ -1,6 +1,6 @@
 # App Software Architecture
 
-> **Status:** Phase 0 (foundation) and Phase 1 (Band Profile) are built. ✅ marks what exists, and anything unmarked is still the target design from `Plans/1 - Initial Development Plan.md`. Per-feature technical detail lives in `docs/dev_notes/Features/`.
+> **Status:** Phase 0 (foundation), Phase 1 (Band Profile), and Phase 2 (AI core + Band Manager) are built. ✅ marks what exists, and anything unmarked is still the target design from `Plans/1 - Initial Development Plan.md`. Per-feature technical detail lives in `docs/dev_notes/Features/`.
 
 ## 1. High-Level Overview
 
@@ -38,7 +38,8 @@
 | next-auth | 5.0.0-beta.32 | Auth.js v5. Still tagged beta, but it's the line that supports Next 16 |
 | eslint | 10 | Flat config |
 | vitest | 5.1 | |
-| @anthropic-ai/sdk | 1.18 | Claude API (Phase 1: bio writer). Model + effort in `config/ai.ts` |
+| @anthropic-ai/sdk | 1.18 | Claude API (bio writer, Band Manager chat). Model + effort in `config/ai.ts` |
+| react-markdown + remark-gfm | 10 / 4 | Renders AI chat replies (no raw HTML, images dropped) |
 | @aws-sdk/client-s3 + s3-request-presigner | 3.x | Cloudflare R2 through its S3-compatible API |
 
 Next.js 16 ships its own docs at `node_modules/next/dist/docs/`. Check them before relying on older Next.js knowledge. `next dev` also writes an `AGENTS.md` pointing there.
@@ -60,8 +61,8 @@ Known audit warning: `npm audit` reports a high-severity ReDoS in `effect`, pull
   demo_data.ts              Seed data ✅
   band_profile.ts           Profile tabs, link platforms, form limits, completeness checks, EPK ✅
   media.ts                  Media kinds, MIME types, size limits, signed-URL TTLs, storage drivers ✅
-  ai.ts                     Model id, refusal fallback, per-task effort / max tokens ✅
-  ai_prompts.ts             Prompt text (bio writer ✅; Phase 2 adds personas and starter prompts)
+  ai.ts                     Model id, refusal fallback, per-task effort / max tokens, token budget, chat limits ✅
+  ai_prompts.ts             Prompt text: bio writer, Band Manager persona, starter prompts, tool descriptions ✅
   integrations.ts           (Phase 3+) Platform endpoints, scopes, sync intervals
   finance.ts                (Phase 4) Transaction categories, projection defaults
   gigs.ts                   (Phase 5) Gig statuses, deal types, billing types
@@ -71,9 +72,10 @@ Known audit warning: `npm audit` reports a high-severity ReDoS in `effect`, pull
     (app)/                  Signed-in, band-scoped sections, wrapped in AppShell ✅
     epk/[slug]/             Public press kit (no sign-in) ✅
     api/storage/local/      Dev-only file server for the local storage driver ✅
-  /components               ui/, brand/, shell/, sections/, onboarding/, profile/, media/ ✅ (no literals, enforced by lint)
-  /server                   Server-only code: auth/, bands/, theme/, db/, profile/, members/, media/, storage/, ai/ ✅
-  /lib                      Shared pure helpers: theme/css, slug, genres, navigation, metadata, cn, format, media, profile/, client/dom ✅
+    api/ai/chat/            Streaming chat endpoint (NDJSON) ✅
+  /components               ui/, brand/, shell/, sections/, onboarding/, profile/, media/, chat/, manager/ ✅ (no literals, enforced by lint)
+  /server                   Server-only code: auth/, bands/, theme/, db/, profile/, members/, media/, storage/, ai/, notes/ ✅
+  /lib                      Shared pure helpers: theme/css, slug, genres, navigation, metadata, cn, format, media, profile/, ai/, client/dom ✅
   /generated/prisma         Generated Prisma client (gitignored, created by `npm install`)
   auth.ts                   Auth.js entry point ✅
 /prisma                     schema.prisma, seed.ts ✅ (migrations/ is created when you first run db:migrate)
@@ -99,18 +101,23 @@ Known audit warning: `npm audit` reports a high-severity ReDoS in `effect`, pull
 - Server actions call `authorizeBand(bandId, minRole)` (`src/server/auth/guard.ts`), which returns null instead of throwing, so the action can show a friendly error. Every record lookup is also filtered by `bandId`.
 - Full details: `Features/1 - App Foundation (Shell, Theme, Sign-in, Bands).md`.
 
-### 4.3 AI Service (`src/server/ai`): minimal ✅ in Phase 1, full in Phase 2
-- **Built in Phase 1:**
-  - `client.ts`: a lazy Anthropic client plus `aiErrorMessage()`, which maps SDK errors to user text.
-  - `context.ts`: `buildBandContext()`, the band profile and lineup as plain text.
-  - `bio.ts` and `actions.ts`: the "Write / Tighten my bio" action.
-  - Requests use `claude-opus-5-5`, per-task `effort`, and the server-side refusal fallback (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`). Code always checks `stop_reason` before reading the text.
-- **Phase 2 target:**
-- `client.ts`: streaming, retries. Model IDs come from `config/ai.ts`.
-- `personas/*`: each persona has a system prompt, a list of allowed tools, and the context slices it needs.
-- `context/*`: slice builders (profile, catalog, stats trends, gigs, finance summary, outreach pipeline, social calendar, manager notes), each with a token cap.
-- `tools/*`: typed tool definitions (zod) with handlers that call domain services. Write tools return `pending_confirmation`, so the user confirms before anything changes.
-- `budget.ts`: per-band monthly token accounting.
+### 4.3 AI Service (`src/server/ai`) ✅
+- Every request uses `claude-opus-5-5` with a per-task `effort` (`AI_TASKS` in `config/ai.ts`) and the server-side refusal fallback (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`). Code checks `stop_reason` (`refusal`, `max_tokens`) before using a reply.
+- `client.ts`: a lazy Anthropic client plus `aiErrorMessage()`, which maps SDK errors to user text.
+- `context.ts`: `buildBandContext()`, the profile and lineup as plain text (shared by the bio writer and the chat).
+- `bio.ts` and `actions.ts`: "Write / Tighten my bio" (Phase 1).
+- `usage.ts`: the **token budget**. Each API response is logged in `AiUsage`. Budget tokens = uncached input + cache writes + output + cache reads × 0.1, per band per calendar month (UTC). The chat and the bio writer refuse once it's used up.
+- `tools/`: the **tool registry**. Each tool has a name, a kind (`read` runs at once, `ui` only shows something, `write` waits for the user's confirmation), a zod input schema (sent as JSON Schema and checked again before running), and a handler. Tools never throw; failures come back as error results the model can read.
+- `chat/`: the chat engine.
+  - `personas.ts`: per persona, the system prompt, the context slices, and the tool names (Band Manager now; the promotion guides join in Phases 6 and 7).
+  - `context.ts`: loads and renders the band context (profile, media counts, manager notes, linkable pages, "coming soon" sections).
+  - `history.ts`: pure helpers that turn stored messages into API messages (merging, trimming old turns) and into chat bubbles.
+  - `run.ts`: one chat turn, as an async generator of stream events (details in `Features/3 - Band Manager (AI Chat, Tools, Manager Notes).md`).
+  - `queries.ts`, `actions.ts`, `managerPage.ts`: thread list, thread view, delete, and the page loader.
+- Streaming goes through a route handler (`src/app/api/ai/chat/route.ts`), not a server action, as newline-delimited JSON. The client (`src/components/chat/useChatStream.ts`) reads it with `fetch` and refreshes the page when the turn ends.
+- **Caching:** the static persona prompt has its own cache breakpoint, and the conversation tail uses automatic caching (top-level `cache_control`).
+- **Thinking blocks are not stored.** The band context in the system prompt changes between turns, which would invalidate replayed thinking blocks, so stored history keeps only text, tool calls, and tool results.
+- Later phases add context slices (catalog, stats, gigs, finance, outreach, social) and tools as their sections ship.
 
 ### 4.4 File Storage (`src/server/storage`) ✅
 - A `StorageDriver` interface: `createUploadTarget`, `getDownloadUrl`, `head`, `delete`. `getStorage()` picks the driver from `STORAGE_DRIVER`.
@@ -130,6 +137,7 @@ Known audit warning: `npm audit` reports a high-severity ReDoS in `effect`, pull
 The canonical source is `prisma/schema.prisma`.
 - **Phase 0:** the Auth.js models, `Band`, `Membership`, and `BandProfile`.
 - **Phase 1:** extends `BandProfile` (tagline, contact email, EPK flag) and adds `BandMember` (the lineup) and `MediaAsset` (media library metadata).
+- **Phase 2:** adds `ChatThread` (per band and chat section), `ChatMessage` (Anthropic content blocks as JSON), `ManagerNote` (the Band Manager's memory), and `AiUsage` (tokens per request, for the budget).
 
 The full target is in Plan §5.
 
@@ -138,7 +146,7 @@ The full target is in Plan §5.
 ```bash
 npm install                 # also generates the Prisma client
 cp .env.example .env        # then fill in DATABASE_URL, AUTH_SECRET, AUTH_DEV_LOGIN=true, STORAGE_DRIVER=local
-                            # (+ ANTHROPIC_API_KEY, or run `ant auth login`, for the AI bio buttons)
+                            # (+ ANTHROPIC_API_KEY, or run `ant auth login`, for the AI features)
 npm run db:push             # create tables (or: npm run db:migrate -- --name init, to start migration history)
 npm run db:seed             # dev user + Night Delay
 npm run dev                 # http://localhost:18000
@@ -153,5 +161,5 @@ npm run dev                 # http://localhost:18000
 - Every localhost process is stopped after testing.
 
 ## 6. Environment Variables
-See `.env.example`. Current: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET`, `AUTH_RESEND_KEY`, `AUTH_DEV_LOGIN` (Phase 0); `ANTHROPIC_API_KEY`, `STORAGE_DRIVER`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (Phase 1).
+See `.env.example`. Current: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET`, `AUTH_RESEND_KEY`, `AUTH_DEV_LOGIN` (Phase 0); `ANTHROPIC_API_KEY`, `STORAGE_DRIVER`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (Phase 1). Phase 2 added none.
 Later phases add: `TOKEN_ENCRYPTION_KEY`, `SPOTIFY_CLIENT_ID/SECRET`, `GOOGLE_YOUTUBE_*`, `META_APP_ID/SECRET`, `TIKTOK_CLIENT_KEY/SECRET`, `RESEND_API_KEY`, `INNGEST_EVENT_KEY/SIGNING_KEY`.

@@ -1,5 +1,5 @@
 // AI settings (Claude via the Anthropic API). Credentials: ANTHROPIC_API_KEY in .env.
-// Prompt text lives in config/ai_prompts.ts.
+// Prompt text (personas, tool descriptions) lives in config/ai_prompts.ts.
 
 // Model used for every AI feature unless a task overrides it.
 export const AI_MODEL = 'claude-opus-5-5';
@@ -9,9 +9,70 @@ export const AI_FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 export const AI_FALLBACKS = 'default';
 
 // Per-task settings. `effort` trades depth for speed/cost: low | medium | high | xhigh | max.
+// `chat` covers every chat persona (Band Manager now; promotion guides in Phases 6 and 7).
 export const AI_TASKS = {
   bio: { effort: 'medium', maxTokens: 16000 },
+  chat: { effort: 'high', maxTokens: 32000 },
 } as const;
 
-// Characters of existing profile text the bio prompt includes per field (keeps prompts bounded).
+export type AiTask = keyof typeof AI_TASKS;
+
+// Characters of existing profile text included per field in prompts (keeps prompts bounded).
 export const AI_CONTEXT_FIELD_MAX_CHARS = 4000;
+
+// ---------------------------------------------------------------------------
+// Token budget (per band, per calendar month, UTC)
+// ---------------------------------------------------------------------------
+
+// Budget tokens = uncached input + cache writes + output + (cache reads × weight).
+// Cache reads cost a fraction of normal input, so they count for less.
+export const AI_MONTHLY_TOKEN_BUDGET_PER_BAND = 5_000_000;
+export const AI_BUDGET_CACHE_READ_WEIGHT = 0.1;
+// Show the "running low" warning once this share of the budget is used.
+export const AI_BUDGET_WARNING_RATIO = 0.8;
+
+// ---------------------------------------------------------------------------
+// Chat (src/server/ai/chat/)
+// ---------------------------------------------------------------------------
+
+// Streaming endpoint the chat panel posts to (src/app/api/ai/chat/route.ts).
+export const AI_CHAT_ROUTE = '/api/ai/chat';
+export const AI_CHAT_STREAM_HEADERS = {
+  'Content-Type': 'application/x-ndjson; charset=utf-8',
+  'Cache-Control': 'no-cache, no-transform',
+  'X-Accel-Buffering': 'no', // Stops proxies from buffering the stream
+} as const;
+// Longest a chat turn may run on Vercel (seconds). Next.js needs this as a literal in the
+// route file (src/app/api/ai/chat/route.ts); keep the two in step.
+export const AI_CHAT_MAX_DURATION_SECONDS = 300;
+
+export const AI_CHAT_LIMITS = {
+  messageMaxChars: 8000, // One user message
+  maxToolRounds: 8, // Tool calls the AI may chain in one reply before it must answer
+  // Older turns are left out of the request once the history passes this size (~50k tokens).
+  historyMaxChars: 200_000,
+  titleMaxChars: 60, // Thread titles come from the first message, cut to this length
+  threadListLimit: 50, // Threads shown in the thread list
+  linkLabelMaxChars: 60, // Button text the AI may set on link_to_page
+  idMaxChars: 64, // Longest id accepted in a chat request (threads, bands, tool calls)
+} as const;
+
+// Chat sections, matching the ChatSection enum in prisma/schema.prisma.
+export const AI_CHAT_SECTIONS = ['band_manager', 'direct_promo', 'social_promo'] as const;
+
+// Prompt caching: the static persona prompt gets its own breakpoint, and the conversation
+// tail is cached automatically (top-level cache_control).
+export const AI_CACHE_CONTROL = { type: 'ephemeral' } as const;
+
+// How much band data goes into each chat request's context.
+export const AI_CONTEXT_LIMITS = {
+  notes: 40, // Most recent manager notes
+  mediaItems: 50, // Rows returned by the list_media tool
+} as const;
+
+// Manager notes (the Band Manager's memory). Kinds match the ManagerNoteKind enum in prisma/schema.prisma.
+export const MANAGER_NOTE_KINDS = ['goal', 'decision', 'commitment', 'insight'] as const;
+export const MANAGER_NOTE_LIMITS = {
+  textMaxLength: 500,
+  maxNotes: 100,
+} as const;

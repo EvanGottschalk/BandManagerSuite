@@ -1,6 +1,6 @@
 # App UI Architecture
 
-> **Status:** The shell, sign-in, onboarding, and section placeholders are built (Phase 0). Band Profile and the public EPK are built (Phase 1). Other sections' sub-views are still planned. The AI guide chats are also given this map so they can direct users around the UI.
+> **Status:** The shell, sign-in, onboarding, and section placeholders are built (Phase 0). Band Profile and the public EPK are built (Phase 1). The Band Manager chat is built (Phase 2). Other sections' sub-views are still planned. The AI guide chats are also given this map so they can direct users around the UI.
 
 ## 1. Shell ✅
 
@@ -44,7 +44,7 @@ Routes marked ✅ are built. Every other section route exists as a placeholder (
 | `/onboarding` | Create band: name, based in, genres ✅ | Shown when the user has no band. `?new=1` adds another band. |
 | `/profile` | Band Profile ✅ | Tabs: **Details** (`/profile`: form, AI bio, completeness meter, EPK card) · **Members** (`/profile/members`) · **Media** (`/profile/media`) |
 | `/epk/[slug]` | Public EPK ✅ | Public, no shell, no sign-in. 404 unless an owner published it. |
-| `/manager` | Band Manager chat | Thread list (left/drawer) · Chat · Manager notes |
+| `/manager` | Band Manager chat ✅ | Full-height page. Desktop: thread list + AI usage meter (left) · chat · manager notes (right, from xl). Below lg/xl, "Chats" and "Notes" open as sheets. `/manager` = new chat (starter prompts); `/manager/[threadId]` = a conversation (404 if not the active band's). |
 | `/music` | Music Manager | Catalog grid/list · `/music/[releaseId]` · `/music/track/[trackId]` stats · Import |
 | `/gigs` | Gigs | Calendar · List (upcoming/past) · Booking pipeline · Venues · `/gigs/[gigId]` detail · `/gigs/venues/[venueId]` |
 | `/promotion/direct` | Direct Promotion | Campaigns · Pipeline board · Contacts · Compose/Review drafts · Guide chat panel |
@@ -56,7 +56,8 @@ Routes marked ✅ are built. Every other section route exists as a placeholder (
 
 | From | To | How |
 |------|----|-----|
-| Any AI chat | Any section | Deep-link buttons in AI messages (`navigate_to` tool) |
+| Any AI chat | Any built section | Deep-link buttons in AI messages (`link_to_page` tool; only built pages and the Band Profile tabs) ✅ |
+| Band Manager ↔ Manager notes | Every Band Manager conversation | Notes are in every chat's context. The AI offers to save new ones (confirm card); the notes panel edits them ✅ |
 | Band Manager | Music / Gigs / Finance / Direct / Social | Tool calls create drafts. A result card links to the created item. |
 | Band Profile → Media | Social Generator, Direct Compose | Media picker modal reads from the Media Library |
 | Band Profile → EPK | Direct Promotion, Gigs (booking pitches) | The EPK link is inserted into pitches automatically |
@@ -81,8 +82,11 @@ Routes marked ✅ are built. Every other section route exists as a placeholder (
   - A **two-step delete**: a trash icon, then "Confirm", instead of browser confirm dialogs.
   - A **sticky save bar** on long forms, which sits above the mobile tab bar.
   - `MediaPreview`: image, player, or icon, depending on the media kind.
-- **ChatPanel:** one component in three modes: full-page (Band Manager), side panel (desktop guides), and bottom sheet (mobile guides).
-- **Confirmation cards:** shown for any AI write action or outbound action.
+- **Built (Phase 2):**
+  - `ChatPanel` (`src/components/chat/`): streaming messages with Markdown, a three-dot "thinking" indicator, tool cards, confirm/decline buttons, starter prompts, Stop, Retry, and an auto-growing composer (Enter sends, Shift+Enter adds a line). Viewers see the conversation read-only. Used full-page by the Band Manager; the promotion guides will reuse it in a side panel (desktop) or sheet (mobile).
+  - **Tool cards:** read tools show as a small chip ("Checked your profile"); `link_to_page` shows a button; write tools show a **confirmation card** with Confirm / Not now. Sending a new message instead skips the action.
+  - **Full-height page** pattern (`FULL_HEIGHT_PAGE_CLASSES` in `config/ui_config.ts`) for screens that fill the viewport.
+- **Confirmation cards:** shown for any AI write action or outbound action (built for manager notes; later phases reuse them).
 - **Empty states:** each includes a primary CTA and an "Ask the AI" shortcut.
 - **Charts:** a common wrapper with time-range selector, compare toggle, and theme-aware colors (purple and green accents).
 - **Calendar:** one component used by Gigs and the Social content calendar.

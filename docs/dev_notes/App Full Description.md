@@ -20,6 +20,8 @@ The band's core information: bio, members, genres, location, influences, goals, 
 ### Band Manager
 A chat with an AI that acts like an experienced professional band manager. It knows the band's profile, catalog, streaming and social stats, finances, and outreach progress. It can answer questions ("Is it time to hire a publicist?"), build plans ("90-day plan for our next single"), and take actions: draft outreach, generate posts, log expenses, run projections. Every action needs the user's confirmation. It also keeps running notes on the band's goals and decisions.
 
+*Built so far (Phase 2):* conversations saved per band, streaming answers, and manager notes (the AI offers to save goals, decisions, and commitments, and the band can edit them). Today it knows the profile, lineup, media library, and notes, and can check profile gaps and link to app pages. Each later section adds its data and actions as it ships. AI use is capped by a monthly allowance per band.
+
 ### Music Manager
 The band's catalog of releases and tracks, with performance stats per song: Spotify popularity and followers via API, plus streams and sales imported from Spotify for Artists, DistroKid, Bandcamp, and similar reports. Users can compare songs and see which ones are growing.
 

@@ -1,5 +1,6 @@
 // BandManagerSuite database schema.
 // Phase 0: auth (Auth.js models), bands, memberships. Phase 1: band profile, lineup, media library.
+// Phase 2: AI chat threads, manager notes, AI usage.
 // See docs/dev_notes/Plans/1 - Initial Development Plan.md §5 for the full target model.
 
 generator client {
@@ -28,7 +29,10 @@ model User {
   sessions        Session[]
   memberships     Membership[]
   mediaUploads    MediaAsset[]
-  createdAt       DateTime        @default(now())
+  chatThreads     ChatThread[]
+  managerNotes    ManagerNote[]
+  aiUsage         AiUsage[]
+  createdAt      DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 }
 
@@ -92,6 +96,9 @@ model Band {
   memberships Membership[]
   lineup      BandMember[]
   media       MediaAsset[]
+  chatThreads ChatThread[]
+  notes       ManagerNote[]
+  aiUsage     AiUsage[]
   activeFor   User[]       @relation("ActiveBand")
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
@@ -182,4 +189,90 @@ model MediaAsset {
   updatedAt    DateTime    @updatedAt
 
   @@index([bandId, status, kind])
+}
+
+// -----------------------------------------------------------------------------
+// AI: chat threads, manager notes, usage (Phase 2)
+// -----------------------------------------------------------------------------
+
+// Which AI chat a thread belongs to. Direct and social promotion guides arrive in Phases 6 and 7.
+enum ChatSection {
+  band_manager
+  direct_promo
+  social_promo
+}
+
+enum ChatRole {
+  user
+  assistant
+}
+
+// A conversation, shared by everyone in the band.
+model ChatThread {
+  id          String        @id @default(cuid())
+  bandId      String
+  band        Band          @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  section     ChatSection
+  title       String
+  createdById String?
+  createdBy   User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  messages    ChatMessage[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([bandId, section, updatedAt])
+}
+
+// One API message. `content` holds Anthropic content blocks (text, tool_use, tool_result)
+// exactly as sent to the API, minus thinking blocks, so the thread can be replayed.
+model ChatMessage {
+  id        String     @id @default(cuid())
+  threadId  String
+  thread    ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  role      ChatRole
+  content   Json
+  createdAt DateTime   @default(now())
+
+  @@index([threadId, createdAt])
+}
+
+enum ManagerNoteKind {
+  goal
+  decision
+  commitment
+  insight
+}
+
+// The Band Manager's memory: goals, decisions, and commitments it keeps in context.
+// Saved by the band, or by the AI after the user confirms.
+model ManagerNote {
+  id          String          @id @default(cuid())
+  bandId      String
+  band        Band            @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  kind        ManagerNoteKind
+  text        String
+  createdById String?
+  createdBy   User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([bandId, updatedAt])
+}
+
+// Tokens used per Claude request, for the per-band monthly budget (config/ai.ts).
+model AiUsage {
+  id               String   @id @default(cuid())
+  bandId           String
+  band             Band     @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  userId           String?
+  user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  task             String // Key of AI_TASKS in config/ai.ts
+  model            String
+  inputTokens      Int
+  outputTokens     Int
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  @@index([bandId, createdAt])
 }

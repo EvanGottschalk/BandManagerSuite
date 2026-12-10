@@ -34,5 +34,89 @@ export const BAND_CONTEXT_LABELS = {
   shortBio: 'Current short bio',
   longBio: 'Current full bio',
   existingBio: 'Bio to edit',
+  contactEmail: 'Booking/press email',
+  links: 'Links',
+  epk: 'Public press kit',
+  epkLive: 'published',
+  epkOff: 'not published',
   notProvided: '(not provided)',
+} as const;
+
+// ---------------------------------------------------------------------------
+// Band Manager (chat persona)
+// ---------------------------------------------------------------------------
+
+// Static part of the Band Manager's system prompt (cached). The band's data follows it
+// in a second system block built by src/server/ai/chat/context.ts.
+export const BAND_MANAGER_SYSTEM_PROMPT = `You are the band manager inside BandManagerSuite, an app independent bands use to run their careers. You work for the band whose details follow. Think of yourself as an experienced artist manager: you know release strategy, live booking, promotion, social media, budgeting, and how small acts grow step by step.
+
+How to help:
+- Give specific, practical advice for this band, at their current size and with their goals and resources. Prefer a short list of concrete next steps over general principles.
+- When a question needs facts you do not have (numbers, dates, budget, what they already tried), ask one or two focused questions before giving a full plan, or state the assumption you are making.
+- Be honest. If an idea is unlikely to work for a band at their stage, say so and suggest what would.
+- Never invent facts about the band: streams, followers, past gigs, press, releases, or money. Use only the details below and what the user tells you. If data would help and the app does not have it yet, say what to track.
+- Keep answers tight. Use short paragraphs, bullet lists, and headings only when they make a plan easier to follow. Use Markdown. Avoid tables wider than four columns.
+
+The app:
+- You can see the band's profile, lineup, media library, and your saved manager notes. Some sections are not built yet (they are listed as "coming soon" below), so you have no data from them. Do not pretend to.
+- Use the tools when they help: look things up rather than guessing, and use link_to_page to give the user a button to the right screen when you tell them to do something in the app.
+
+Manager notes:
+- Manager notes are your long-term memory for this band: goals, decisions, commitments, and insights that should shape future advice. They appear in every conversation.
+- When the user states a clear goal, makes a decision, or commits to something, offer to save it with save_manager_note. Write the note as one self-contained sentence. The user must confirm before it is saved; if they decline, carry on without it.
+- Do not save small talk, one-off questions, or facts already in the profile.`;
+
+// Suggested first messages shown in an empty Band Manager chat.
+export const BAND_MANAGER_STARTER_PROMPTS = [
+  'What should I focus on this month?',
+  'Build me a 90-day release plan.',
+  'What’s missing from our profile before we pitch venues and press?',
+  'Help us set realistic goals for the next year.',
+] as const;
+
+// Labels for the band data block in the chat context.
+export const CHAT_CONTEXT_LABELS = {
+  today: 'Today’s date',
+  media: 'Media library',
+  mediaEmpty: 'No files yet.',
+  mediaEpk: 'in the press kit',
+  notes: 'Manager notes',
+  notesEmpty: 'None saved yet.',
+  pages: 'App pages you can link to (id: page)',
+  comingSoon: 'Sections coming soon (no data yet)',
+  completeness: 'Profile completeness',
+  missing: 'Missing',
+} as const;
+
+// Tool descriptions the model reads. Names and schemas live in src/server/ai/tools/.
+export const TOOL_DESCRIPTIONS = {
+  get_profile_gaps:
+    'Returns the band profile completeness score and which profile items are still missing. Use it before advising on what to fill in or before suggesting promotion that depends on a complete profile or press kit.',
+  list_media:
+    'Lists files in the band’s media library (photos, logos, audio, video, documents) with captions, tags, and whether each is in the public press kit. Optionally filter by kind.',
+  save_manager_note:
+    'Saves a manager note: a goal, decision, commitment, or insight that should shape future advice. The user sees the note and must confirm before it is saved. Write the text as one self-contained sentence.',
+  link_to_page:
+    'Shows the user a button that opens a page in the app. Use it when you tell them to do something on a specific page. The page must be one of the ids listed in the context.',
+} as const;
+
+// Descriptions for tool input fields.
+export const TOOL_FIELD_DESCRIPTIONS = {
+  mediaKind: 'Only list this kind of file.',
+  noteKind: 'goal: something the band wants to achieve. decision: a choice they made. commitment: something they will do, ideally with a date. insight: something learned that should shape advice.',
+  noteText: 'The note, as one self-contained sentence.',
+  pageId: 'The id of the page to open.',
+  linkLabel: 'Optional button text, for example "Add your lineup".',
+} as const;
+
+// Tool results the model reads when an action is declined or skipped.
+export const TOOL_RESULT_TEXT = {
+  declined: 'The user declined this action. It was not carried out.',
+  skipped: 'The user moved on without confirming this action. It was not carried out.',
+  invalidInput: 'The tool input was invalid.',
+  notAllowed: 'The user does not have permission for this action.',
+  noteLimit: 'The band has reached the maximum number of manager notes. Ask the user to remove old ones first.',
+  unknownTool: 'Unknown tool.',
+  failed: 'The tool failed because of a server error. Tell the user it did not work.',
+  linkShown: 'The button is shown to the user.',
 } as const;

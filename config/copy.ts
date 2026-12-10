@@ -91,6 +91,8 @@ export const VALIDATION_COPY = {
   tooManyTags: 'That’s a lot of tags. Keep it to the main ones.',
   tagTooLong: 'One of those tags is too long.',
   notAllowed: 'You don’t have permission to do that.',
+  noteTextRequired: 'Write the note.',
+  tooManyNotes: 'That’s the maximum number of notes. Remove an old one first.',
   notFound: 'That item no longer exists.',
   generic: 'Something went wrong. Please try again.',
 } as const;
@@ -151,6 +153,11 @@ export const AI_ERROR_COPY = {
   refused: 'The AI declined this one. Try rewording the profile text.',
   truncated: 'The AI’s answer was cut off. Please try again.',
   emptyTighten: 'Write or paste a bio first, then tighten it.',
+  budgetExhausted: 'Your band has used this month’s AI allowance. It resets on the 1st (UTC).',
+  interrupted: 'The connection dropped before the answer finished. Please try again.',
+  nothingToConfirm: 'That action is no longer waiting for you. Send a new message instead.',
+  messageTooLong: 'That message is too long. Try splitting it up.',
+  threadNotFound: 'That conversation no longer exists.',
   generic: 'The AI couldn’t finish. Please try again.',
 } as const;
 
@@ -256,6 +263,87 @@ export const EPK_COPY = {
   contactHeading: 'Booking and press',
   formedPrefix: 'Formed',
   download: 'Download',
+} as const;
+
+// Shared chat panel (Band Manager now; promotion guides later).
+export const CHAT_COPY = {
+  inputLabel: 'Message',
+  send: 'Send',
+  stop: 'Stop',
+  thinking: 'Thinking',
+  retry: 'Try again',
+  enterHint: 'Enter to send · Shift+Enter for a new line',
+  viewOnly: 'You have view-only access, so you can read conversations but not send messages.',
+  youLabel: 'You',
+  confirm: 'Confirm',
+  decline: 'Not now',
+  awaitingHint: 'Confirm or decline the action above, or just keep chatting to skip it.',
+  noReply: 'This message didn’t get a reply.',
+  stopped: 'Stopped.',
+  logLabel: 'Conversation',
+  toolStatus: {
+    pending: 'Waiting for you',
+    running: 'Working…',
+    ok: 'Done',
+    error: 'Didn’t work',
+    declined: 'Declined',
+    skipped: 'Skipped',
+  },
+  decisionYes: 'Confirmed',
+  decisionNo: 'Declined',
+} as const;
+
+// Labels for tool calls shown in the chat (keyed by tool name).
+export const TOOL_CARD_COPY = {
+  get_profile_gaps: 'Checked your profile',
+  list_media: 'Looked through your media library',
+  save_manager_note: 'Save a manager note',
+  link_to_page: 'Open page',
+  unknown: 'Used a tool',
+} as const;
+
+export const MANAGER_COPY = {
+  newChat: 'New chat',
+  threadsHeading: 'Conversations',
+  threadsButton: 'Chats',
+  notesButton: 'Notes',
+  noThreads: 'No conversations yet.',
+  untitled: 'New conversation',
+  deleteThread: 'Delete conversation',
+  confirmDelete: 'Delete',
+  emptyTitle: 'What are we working on?',
+  emptyBody:
+    'Your band manager knows your profile, lineup, media library, and saved notes. Ask for a plan, a second opinion, or your next step.',
+  inputPlaceholder: 'Ask your band manager…',
+  starterHeading: 'Try one of these',
+} as const;
+
+export const NOTES_COPY = {
+  heading: 'Manager notes',
+  description: 'Goals, decisions, and commitments your band manager remembers in every conversation.',
+  add: 'Add note',
+  empty: 'No notes yet. Add one, or tell your band manager about a goal and it will offer to save it.',
+  kindLabel: 'Type',
+  textLabel: 'Note',
+  textPlaceholder: 'We want to play 20 shows outside our home city this year.',
+  kinds: {
+    goal: 'Goal',
+    decision: 'Decision',
+    commitment: 'Commitment',
+    insight: 'Insight',
+  },
+  edit: 'Edit',
+  remove: 'Remove',
+  confirmRemove: 'Confirm remove',
+  dialogAddTitle: 'Add manager note',
+  dialogEditTitle: 'Edit manager note',
+  limitReached: 'That’s the maximum number of notes. Remove an old one first.',
+} as const;
+
+export const AI_USAGE_COPY = {
+  label: 'AI use this month',
+  low: 'Running low. The allowance resets on the 1st.',
+  exhausted: 'Used up for this month. It resets on the 1st.',
 } as const;
 
 export const NOT_FOUND_COPY = {

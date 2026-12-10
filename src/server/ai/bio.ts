@@ -8,6 +8,7 @@ import {
 import { AI_ERROR_COPY } from '@config/copy';
 import { getAnthropic } from './client';
 import { buildBandContext, type BandContextInput } from './context';
+import type { TokenUsage } from './usage';
 
 export type BioLength = keyof typeof BIO_LENGTH_GUIDANCE;
 export type BioMode = keyof typeof BIO_MODE_INSTRUCTIONS;
@@ -26,12 +27,16 @@ export function buildBioPrompt(band: BandContextInput, length: BioLength, mode: 
   return parts.join('\n\n');
 }
 
-/** Writes or tightens a bio with Claude. Throws SDK errors; the caller maps them for the user. */
+/**
+ * Writes or tightens a bio with Claude. Throws SDK errors; the caller maps them for the user.
+ * `onUsage` receives the response's model and token usage (for the monthly budget).
+ */
 export async function generateBio(
   band: BandContextInput,
   length: BioLength,
   mode: BioMode,
   existing: string,
+  onUsage?: (model: string, usage: TokenUsage) => Promise<void>,
 ): Promise<BioResult> {
   const response = await getAnthropic().beta.messages.create({
     model: AI_MODEL,
@@ -42,6 +47,7 @@ export async function generateBio(
     system: BIO_SYSTEM_PROMPT,
     messages: [{ role: 'user', content: buildBioPrompt(band, length, mode, existing) }],
   });
+  await onUsage?.(response.model, response.usage);
 
   if (response.stop_reason === 'refusal') return { ok: false, error: AI_ERROR_COPY.refused };
   if (response.stop_reason === 'max_tokens') return { ok: false, error: AI_ERROR_COPY.truncated };

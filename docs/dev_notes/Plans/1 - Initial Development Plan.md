@@ -1,7 +1,7 @@
 # 1 - Initial Development Plan
 
-**Status:** Phases 0 and 1 built (2026-12-08). Neither has been tested against a live database yet (see the open items under each phase). Phase 2 is next.
-**Created:** 2026-12-07 · **Updated:** 2026-12-08
+**Status:** Phases 0, 1, and 2 built (2026-12-08 / 2026-12-09). None has been tested against a live database yet (see the open items under each phase). Phase 3 is next.
+**Created:** 2026-12-07 · **Updated:** 2026-12-09
 **Source:** `docs/dev_notes/App Initial Description.md`
 
 ---
@@ -184,7 +184,18 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - AI assist: "Write my bio" or "Tighten my bio" (first use of the AI service).
 - Auto-generated **EPK** (electronic press kit) page, shareable by public link, built from profile and media. Used by Direct Promotion and Gigs (booking pitches).
 
-### Phase 2: AI Core + Band Manager
+### Phase 2: AI Core + Band Manager ✅ (built 2026-12-09)
+
+> **Where the build differs from this plan** (see `Features/3 - Band Manager (AI Chat, Tools, Manager Notes).md`):
+> - Streaming uses a route handler (`/api/ai/chat`) that sends newline-delimited JSON events, not a server action.
+> - Band Manager tools so far: `get_profile_gaps`, `list_media`, `link_to_page` (the plan's `navigate_to`), and one write tool, `save_manager_note`, which shows the confirmation-card flow. Domain tools arrive with their sections (Phases 3–7).
+> - "Manager notes" are separate notes (goal / decision / commitment / insight) rather than one rolling summary. The AI offers to save them (confirm card), and the band edits them in a notes panel.
+> - Threads are shared by everyone in the band. Viewers can read but not chat.
+> - Token budgeting is a per-band monthly allowance logged in `AiUsage`, with a usage meter in the thread column. "Token-budgeted context" is a character cap on history plus fixed caps on notes and media rows.
+> - Thinking blocks are not stored or replayed (the system context changes between turns).
+> - Added `BUILT_THROUGH_PHASE` in `config/navigation.ts`, so the AI knows which sections exist yet.
+> - **Open item:** not tested against a live database or the Anthropic API. Typecheck, lint, 70 unit tests, production build, and a route smoke test pass.
+
 - AI service layer: Anthropic client, streaming, context builder, tool registry, and token budgeting.
 - `<ChatPanel>` component: streaming messages, markdown, tool-result cards, confirmation buttons, suggested prompts, and thread history. Reused by three sections.
 - **Band Manager** section: full-screen chat, thread list, and "manager notes" memory. Starter prompts such as "What should I focus on this month?" and "Build me a 90-day release plan".
@@ -264,4 +275,5 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - ✅ `App Future Features To-do List.md`
 - ✅ `Features/1 - App Foundation (Shell, Theme, Sign-in, Bands).md` (Phase 0)
 - ✅ `Features/2 - Band Profile (Details, Lineup, Media, EPK, AI Bio).md` (Phase 1)
+- ✅ `Features/3 - Band Manager (AI Chat, Tools, Manager Notes).md` (Phase 2)
 - ⏳ More `Features/*.md` files as each feature is built
