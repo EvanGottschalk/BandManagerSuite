@@ -1,6 +1,6 @@
 # App Software Architecture
 
-> **Status:** Phase 0 (foundation), Phase 1 (Band Profile), and Phase 2 (AI core + Band Manager) are built. ✅ marks what exists, and anything unmarked is still the target design from `Plans/1 - Initial Development Plan.md`. Per-feature technical detail lives in `docs/dev_notes/Features/`.
+> **Status:** Phase 0 (foundation), Phase 1 (Band Profile), Phase 2 (AI core + Band Manager), and Phase 3 (Music Manager) are built. ✅ marks what exists, and anything unmarked is still the target design from `Plans/1 - Initial Development Plan.md`. Per-feature technical detail lives in `docs/dev_notes/Features/`.
 
 ## 1. High-Level Overview
 
@@ -14,11 +14,11 @@
 │ Server (Next.js, Node runtime)                                                                         │
 │  ├─ src/auth.ts                Auth.js config ✅                                                        │
 │  ├─ src/server/auth/*          session helpers, band access guard, sign-in actions ✅                   │
-│  ├─ src/server/<domain>/*      business logic per section (bands ✅, theme ✅, profile, music, gigs,    │
-│  │                             finance, outreach, social)                                              │
-│  ├─ src/server/ai/*            Claude client, personas, context builder, tool registry, budgeting      │
-│  ├─ src/server/integrations/*  platform connectors (spotify, youtube, meta, tiktok, gmail, csv)        │
-│  ├─ src/server/jobs/*          Inngest functions (stat sync, post publishing, follow-ups)              │
+│  ├─ src/server/<domain>/*      business logic per section (bands ✅, theme ✅, profile ✅, music ✅,      │
+│  │                             gigs, finance, outreach, social)                                        │
+│  ├─ src/server/ai/*            Claude client, personas, context builder, tool registry, budgeting ✅    │
+│  ├─ src/server/integrations/*  platform connectors (spotify ✅, youtube, meta, tiktok, gmail)           │
+│  ├─ src/server/jobs/*          Inngest functions (Spotify sync ✅, post publishing, follow-ups)         │
 │  └─ src/server/db/client.ts    Prisma client ✅                                                         │
 └───────┬───────────────────────┬───────────────────────────┬───────────────────────────┬────────────────┘
         │                       │                           │                           │
@@ -41,6 +41,8 @@
 | @anthropic-ai/sdk | 1.18 | Claude API (bio writer, Band Manager chat). Model + effort in `config/ai.ts` |
 | react-markdown + remark-gfm | 10 / 4 | Renders AI chat replies (no raw HTML, images dropped) |
 | @aws-sdk/client-s3 + s3-request-presigner | 3.x | Cloudflare R2 through its S3-compatible API |
+| recharts | 3.11 | Music Manager charts (colors from the theme's `chart1`–`chart8` tokens) |
+| inngest | 4.27 | Background jobs. v4 API: triggers go inside the function options (`triggers: [{ cron }]`) |
 
 Next.js 16 ships its own docs at `node_modules/next/dist/docs/`. Check them before relying on older Next.js knowledge. `next dev` also writes an `AGENTS.md` pointing there.
 
@@ -63,7 +65,8 @@ Known audit warning: `npm audit` reports a high-severity ReDoS in `effect`, pull
   media.ts                  Media kinds, MIME types, size limits, signed-URL TTLs, storage drivers ✅
   ai.ts                     Model id, refusal fallback, per-task effort / max tokens, token budget, chat limits ✅
   ai_prompts.ts             Prompt text: bio writer, Band Manager persona, starter prompts, tool descriptions ✅
-  integrations.ts           (Phase 3+) Platform endpoints, scopes, sync intervals
+  music.ts                  Music tabs, release types, stat platforms/sources/metrics/ranges, CSV import presets ✅
+  integrations.ts           Spotify API endpoints and limits, Inngest app id, job events and schedules ✅
   finance.ts                (Phase 4) Transaction categories, projection defaults
   gigs.ts                   (Phase 5) Gig statuses, deal types, billing types
   EXAMPLE - *.ts            Reference files from another project (excluded from TS/lint)
@@ -73,9 +76,10 @@ Known audit warning: `npm audit` reports a high-severity ReDoS in `effect`, pull
     epk/[slug]/             Public press kit (no sign-in) ✅
     api/storage/local/      Dev-only file server for the local storage driver ✅
     api/ai/chat/            Streaming chat endpoint (NDJSON) ✅
-  /components               ui/, brand/, shell/, sections/, onboarding/, profile/, media/, chat/, manager/ ✅ (no literals, enforced by lint)
-  /server                   Server-only code: auth/, bands/, theme/, db/, profile/, members/, media/, storage/, ai/, notes/ ✅
-  /lib                      Shared pure helpers: theme/css, slug, genres, navigation, metadata, cn, format, media, profile/, ai/, client/dom ✅
+    api/inngest/            Inngest serve endpoint (background jobs) ✅
+  /components               ui/, brand/, shell/, sections/, onboarding/, profile/, media/, chat/, manager/, music/ ✅ (no literals, enforced by lint)
+  /server                   Server-only code: auth/, bands/, theme/, db/, profile/, members/, media/, storage/, ai/, notes/, music/, integrations/, jobs/ ✅
+  /lib                      Shared pure helpers: theme/css, slug, genres, navigation, metadata, cn, format, media, profile/, ai/, music/, client/dom ✅
   /generated/prisma         Generated Prisma client (gitignored, created by `npm install`)
   auth.ts                   Auth.js entry point ✅
 /prisma                     schema.prisma, seed.ts ✅ (migrations/ is created when you first run db:migrate)
@@ -110,14 +114,14 @@ Known audit warning: `npm audit` reports a high-severity ReDoS in `effect`, pull
 - `tools/`: the **tool registry**. Each tool has a name, a kind (`read` runs at once, `ui` only shows something, `write` waits for the user's confirmation), a zod input schema (sent as JSON Schema and checked again before running), and a handler. Tools never throw; failures come back as error results the model can read.
 - `chat/`: the chat engine.
   - `personas.ts`: per persona, the system prompt, the context slices, and the tool names (Band Manager now; the promotion guides join in Phases 6 and 7).
-  - `context.ts`: loads and renders the band context (profile, media counts, manager notes, linkable pages, "coming soon" sections).
+  - `context.ts`: loads and renders the band context (profile, media counts, catalog summary, manager notes, linkable pages, "coming soon" sections).
   - `history.ts`: pure helpers that turn stored messages into API messages (merging, trimming old turns) and into chat bubbles.
   - `run.ts`: one chat turn, as an async generator of stream events (details in `Features/3 - Band Manager (AI Chat, Tools, Manager Notes).md`).
   - `queries.ts`, `actions.ts`, `managerPage.ts`: thread list, thread view, delete, and the page loader.
 - Streaming goes through a route handler (`src/app/api/ai/chat/route.ts`), not a server action, as newline-delimited JSON. The client (`src/components/chat/useChatStream.ts`) reads it with `fetch` and refreshes the page when the turn ends.
 - **Caching:** the static persona prompt has its own cache breakpoint, and the conversation tail uses automatic caching (top-level `cache_control`).
 - **Thinking blocks are not stored.** The band context in the system prompt changes between turns, which would invalidate replayed thinking blocks, so stored history keeps only text, tool calls, and tool results.
-- Later phases add context slices (catalog, stats, gigs, finance, outreach, social) and tools as their sections ship.
+- Phase 3 added the `catalog` context slice and three read tools (`list_catalog`, `get_track_stats`, `compare_tracks`, in `tools/music.ts`). Later phases add slices (gigs, finance, outreach, social) and tools as their sections ship.
 
 ### 4.4 File Storage (`src/server/storage`) ✅
 - A `StorageDriver` interface: `createUploadTarget`, `getDownloadUrl`, `head`, `delete`. `getStorage()` picks the driver from `STORAGE_DRIVER`.
@@ -126,18 +130,25 @@ Known audit warning: `npm audit` reports a high-severity ReDoS in `effect`, pull
 - **Uploads go browser → storage directly** (start action → signed PUT → finish action that checks the size), so large audio and video files never hit server-function body limits.
 - Details: `Features/2 - Band Profile (Details, Lineup, Media, EPK, AI Bio).md` §3.
 
-### 4.5 Integrations (`src/server/integrations`), Phase 3+
-- Every integration shares one interface: `connect()`, `disconnect()`, `sync(since)`, `publish?(post)`, `capabilities`.
-- OAuth tokens are encrypted at rest (AES-GCM, key from env). Results are saved as `*StatSnapshot` time series. CSV importers count as integrations.
+### 4.5 Integrations (`src/server/integrations`) ✅ (Spotify)
+- **Spotify** (`spotify/`): a small Web API client (Client Credentials app token, retries on 429/5xx with `Retry-After`), a catalog sync, and server actions (search, link, sync now, unlink). The band's link is a `PlatformConnection` row (no user tokens: Spotify data here is public catalog data).
+- Spotify's February 2026 Development Mode changes removed artist followers/popularity and track/album popularity, the batch endpoints, and capped search at 10 results. The sync therefore imports the catalog (releases, tracks, artwork, UPCs, ISRCs through single-track lookups) and stores followers/popularity only if Spotify sends them. Stream counts come from CSV imports.
+- **CSV imports** live with the music domain (`src/server/music/import.ts`, pure parsing in `src/lib/music/`), not here.
+- Still the target for Phase 7: a shared connector interface (`connect`, `sync`, `publish?`, `capabilities`) and OAuth tokens encrypted at rest.
+- Details: `Features/4 - Music Manager (Catalog, Stats, CSV Import, Spotify).md`.
 
-### 4.6 Jobs (`src/server/jobs`), Phase 3+
-- Inngest functions: daily stat sync, publishing scheduled posts, outreach follow-ups, gig reminders, and the monthly AI budget reset.
+### 4.6 Jobs (`src/server/jobs`) ✅ (Spotify sync)
+- `client.ts` (the Inngest client) and `functions.ts`, served by `src/app/api/inngest/route.ts`.
+- `spotify-daily-sync` (cron, 06:00 UTC) sends one `music/spotify.sync-band` event per linked band; `spotify-sync-band` runs each sync with a concurrency limit.
+- Locally, run the Inngest dev server on port 18020 and set `INNGEST_DEV` (see `.env.example`). Without it (and without `INNGEST_SIGNING_KEY`), `/api/inngest` answers 500 and logs why; nothing else in the app depends on it.
+- Later: publishing scheduled posts, outreach follow-ups, gig reminders.
 
 ### 4.7 Data Model
 The canonical source is `prisma/schema.prisma`.
 - **Phase 0:** the Auth.js models, `Band`, `Membership`, and `BandProfile`.
 - **Phase 1:** extends `BandProfile` (tagline, contact email, EPK flag) and adds `BandMember` (the lineup) and `MediaAsset` (media library metadata).
 - **Phase 2:** adds `ChatThread` (per band and chat section), `ChatMessage` (Anthropic content blocks as JSON), `ManagerNote` (the Band Manager's memory), and `AiUsage` (tokens per request, for the budget).
+- **Phase 3:** adds `Release` (artwork from the media library or a Spotify image URL), `Track` (release optional), `TrackStatSnapshot` (per track, platform, day or month, and source; unique on all four plus track), `StatImport` (one CSV upload, for undo), `PlatformConnection` (the Spotify link), and `PlatformStatSnapshot` (artist-level followers/popularity per day).
 
 The full target is in Plan §5.
 
@@ -152,7 +163,7 @@ npm run db:seed             # dev user + Night Delay
 npm run dev                 # http://localhost:18000
 ```
 
-- Ports: the dev server uses **18000** and Prisma Studio uses **18005** (`npm run db:studio`). Other test servers use 18001–18099.
+- Ports: the dev server uses **18000**, Prisma Studio uses **18005** (`npm run db:studio`), and the Inngest dev server uses **18020**. Other test servers use 18001–18099.
 - Local Postgres options:
   - **Neon dev branch** (simplest; matches production)
   - **Docker**, with Docker Desktop running: `docker run -d --name bms-pg -e POSTGRES_USER=bms -e POSTGRES_PASSWORD=bms -e POSTGRES_DB=bms -p 18010:5432 postgres:17-alpine`, then `DATABASE_URL=postgresql://bms:bms@localhost:18010/bms`
@@ -161,5 +172,7 @@ npm run dev                 # http://localhost:18000
 - Every localhost process is stopped after testing.
 
 ## 6. Environment Variables
-See `.env.example`. Current: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET`, `AUTH_RESEND_KEY`, `AUTH_DEV_LOGIN` (Phase 0); `ANTHROPIC_API_KEY`, `STORAGE_DRIVER`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (Phase 1). Phase 2 added none.
-Later phases add: `TOKEN_ENCRYPTION_KEY`, `SPOTIFY_CLIENT_ID/SECRET`, `GOOGLE_YOUTUBE_*`, `META_APP_ID/SECRET`, `TIKTOK_CLIENT_KEY/SECRET`, `RESEND_API_KEY`, `INNGEST_EVENT_KEY/SIGNING_KEY`.
+See `.env.example`. Current: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET`, `AUTH_RESEND_KEY`, `AUTH_DEV_LOGIN` (Phase 0); `ANTHROPIC_API_KEY`, `STORAGE_DRIVER`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (Phase 1). Phase 2 added none. Phase 3: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `INNGEST_DEV` (local), `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` (production).
+Later phases add: `TOKEN_ENCRYPTION_KEY`, `GOOGLE_YOUTUBE_*`, `META_APP_ID/SECRET`, `TIKTOK_CLIENT_KEY/SECRET`, `RESEND_API_KEY`.
+
+`next.config.ts` raises the server-action body limit to 4.4 MB for the CSV import (the browser sends only the columns in use; Vercel caps request bodies at 4.5 MB).

@@ -28,6 +28,14 @@
   --color-danger: var(--bms-danger);
   --color-danger-soft: var(--bms-danger-soft);
   --color-overlay: var(--bms-overlay);
+  --color-chart1: var(--bms-chart1);
+  --color-chart2: var(--bms-chart2);
+  --color-chart3: var(--bms-chart3);
+  --color-chart4: var(--bms-chart4);
+  --color-chart5: var(--bms-chart5);
+  --color-chart6: var(--bms-chart6);
+  --color-chart7: var(--bms-chart7);
+  --color-chart8: var(--bms-chart8);
 
   --radius-card: var(--bms-radius-card);
   --radius-control: var(--bms-radius-control);

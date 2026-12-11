@@ -1,7 +1,18 @@
 import { AI_CONTEXT_LIMITS } from '@config/ai';
 import { BAND_CONTEXT_LABELS as B, CHAT_CONTEXT_LABELS as L } from '@config/ai_prompts';
 import { LINK_PLATFORMS } from '@config/band_profile';
+import { SPOTIFY_PLATFORM_ID } from '@config/integrations';
 import { MEDIA_KINDS } from '@config/media';
+import { DEFAULT_CURRENCY, type StatMetricId } from '@config/music';
+import {
+  grandTotal,
+  monthlyTotals,
+  monthsBack,
+  otherCurrencies,
+  rangeStart,
+  totalsByTrack,
+} from '@/lib/music/stats';
+import { dayString, loadStatInputs } from '@/server/music/queries';
 import type { MediaKind } from '@/generated/prisma/client';
 import { comingSoonSections, linkablePages } from '@/lib/ai/pages';
 import type { ProfileLinks } from '@/lib/profile/links';
@@ -10,8 +21,20 @@ import { prisma } from '@/server/db/client';
 import { getProfileData } from '@/server/profile/queries';
 import { buildBandContext, type BandContextInput } from '../context';
 
-/** Context slices a persona can ask for. Later phases add catalog, gigs, finances, and outreach. */
-export type ContextSlice = 'profile' | 'media' | 'notes' | 'app';
+/** Context slices a persona can ask for. Later phases add gigs, finances, and outreach. */
+export type ContextSlice = 'profile' | 'media' | 'catalog' | 'notes' | 'app';
+
+export type CatalogContext = {
+  releaseCount: number;
+  trackCount: number;
+  recent: { title: string; type: string; date: string | null }[];
+  totals: { streams: number; sales: number; revenue: number; currency: string };
+  hasStats: boolean;
+  topTracks: { title: string; streams: number }[];
+  spotifyLinked: boolean;
+  lastImport: string | null; // YYYY-MM-DD
+  otherCurrencies: string[];
+};
 
 export type ChatContextData = {
   today: string; // YYYY-MM-DD
@@ -22,7 +45,28 @@ export type ChatContextData = {
   completeness: CompletenessResult;
   mediaCounts: { kind: MediaKind; count: number; inEpk: number }[];
   notes: { kind: string; text: string; date: string }[];
+  catalog?: CatalogContext;
 };
+
+/** The catalog section of the chat context. Pure: exported for tests. */
+export function renderCatalog(c: CatalogContext): string {
+  if (c.releaseCount === 0 && c.trackCount === 0) return `## ${L.catalog}\n${L.catalogEmpty}`;
+  const lines = [L.catalogCounts(c.releaseCount, c.trackCount)];
+  if (c.recent.length) {
+    lines.push(`${L.recentReleases}:`, ...c.recent.map((r) => `- ${r.title} (${r.type}, ${r.date ?? L.undated})`));
+  }
+  if (c.hasStats) {
+    const revenue = Math.round(c.totals.revenue * 100) / 100;
+    lines.push(`${L.totals12m}: ${L.totalsLine(c.totals.streams, c.totals.sales, revenue, c.totals.currency)}`);
+    if (c.otherCurrencies.length) lines.push(`${L.otherCurrencies}: ${c.otherCurrencies.join(', ')}`);
+    if (c.topTracks.length) lines.push(`${L.topTracks}:`, ...c.topTracks.map((t) => `- ${t.title}: ${t.streams}`));
+  } else {
+    lines.push(L.noStats);
+  }
+  lines.push(c.spotifyLinked ? L.spotifyLinked : L.spotifyNotLinked);
+  if (c.lastImport) lines.push(`${L.lastImport}: ${c.lastImport}`);
+  return `## ${L.catalog}\n${lines.join('\n')}`;
+}
 
 /** The band data block for a chat request. Pure: exported for tests. */
 export function renderChatContext(data: ChatContextData, slices: readonly ContextSlice[]): string {
@@ -50,6 +94,8 @@ export function renderChatContext(data: ChatContextData, slices: readonly Contex
     sections.push(`## ${L.media}\n${body}`);
   }
 
+  if (slices.includes('catalog') && data.catalog) sections.push(renderCatalog(data.catalog));
+
   if (slices.includes('notes')) {
     const body = data.notes.length
       ? data.notes.map((n) => `- [${n.kind}, ${n.date}] ${n.text}`).join('\n')
@@ -66,9 +112,50 @@ export function renderChatContext(data: ChatContextData, slices: readonly Contex
   return sections.join('\n\n');
 }
 
+const CONTEXT_MONTHS = 12;
+
+/** Catalog summary for the chat context: counts, recent releases, 12-month totals, top tracks. */
+export async function loadCatalogContext(bandId: string, now: Date = new Date()): Promise<CatalogContext> {
+  const [releaseCount, tracks, recent, inputs, spotify, lastImport] = await Promise.all([
+    prisma.release.count({ where: { bandId } }),
+    prisma.track.findMany({ where: { bandId }, select: { id: true, title: true } }),
+    prisma.release.findMany({
+      where: { bandId },
+      orderBy: [{ releaseDate: { sort: 'desc', nulls: 'first' } }, { createdAt: 'desc' }],
+      take: AI_CONTEXT_LIMITS.recentReleases,
+      select: { title: true, type: true, releaseDate: true },
+    }),
+    loadStatInputs(bandId, { since: rangeStart(CONTEXT_MONTHS, now) }),
+    prisma.platformConnection.findUnique({
+      where: { bandId_platform: { bandId, platform: SPOTIFY_PLATFORM_ID } },
+      select: { id: true },
+    }),
+    prisma.statImport.findFirst({ where: { bandId }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }),
+  ]);
+
+  const months = monthsBack(CONTEXT_MONTHS, now);
+  const total = (metric: StatMetricId) => grandTotal(monthlyTotals(inputs, metric, DEFAULT_CURRENCY), months);
+  const titles = new Map(tracks.map((t) => [t.id, t.title]));
+  const top = totalsByTrack(monthlyTotals(inputs, 'streams', DEFAULT_CURRENCY), months)
+    .filter((t) => t.value > 0)
+    .slice(0, AI_CONTEXT_LIMITS.topTracks);
+
+  return {
+    releaseCount,
+    trackCount: tracks.length,
+    recent: recent.map((r) => ({ title: r.title, type: r.type, date: dayString(r.releaseDate) })),
+    totals: { streams: total('streams'), sales: total('sales'), revenue: total('revenue'), currency: DEFAULT_CURRENCY },
+    hasStats: inputs.length > 0,
+    topTracks: top.map((t) => ({ title: titles.get(t.trackId) ?? t.trackId, streams: t.value })),
+    spotifyLinked: spotify !== null,
+    lastImport: lastImport ? lastImport.createdAt.toISOString().slice(0, 10) : null,
+    otherCurrencies: otherCurrencies(inputs, DEFAULT_CURRENCY),
+  };
+}
+
 /** Loads everything the chat context needs for a band. */
 export async function loadChatContext(bandId: string, now: Date = new Date()): Promise<ChatContextData> {
-  const [{ band, profile, links, lineup, completeness }, media, notes] = await Promise.all([
+  const [{ band, profile, links, lineup, completeness }, media, notes, catalog] = await Promise.all([
     getProfileData(bandId),
     prisma.mediaAsset.groupBy({ by: ['kind', 'inEpk'], where: { bandId, status: 'ready' }, _count: true }),
     prisma.managerNote.findMany({
@@ -76,6 +163,7 @@ export async function loadChatContext(bandId: string, now: Date = new Date()): P
       orderBy: { updatedAt: 'desc' },
       take: AI_CONTEXT_LIMITS.notes,
     }),
+    loadCatalogContext(bandId, now),
   ]);
 
   return {
@@ -106,5 +194,6 @@ export async function loadChatContext(bandId: string, now: Date = new Date()): P
     }),
     // Oldest first reads more naturally; we fetched newest first to keep the most recent.
     notes: notes.reverse().map((n) => ({ kind: n.kind, text: n.text, date: n.updatedAt.toISOString().slice(0, 10) })),
+    catalog,
   };
 }

@@ -58,8 +58,9 @@ How to help:
 - Keep answers tight. Use short paragraphs, bullet lists, and headings only when they make a plan easier to follow. Use Markdown. Avoid tables wider than four columns.
 
 The app:
-- You can see the band's profile, lineup, media library, and your saved manager notes. Some sections are not built yet (they are listed as "coming soon" below), so you have no data from them. Do not pretend to.
+- You can see the band's profile, lineup, media library, music catalog summary, and your saved manager notes. Some sections are not built yet (they are listed as "coming soon" below), so you have no data from them. Do not pretend to.
 - Use the tools when they help: look things up rather than guessing, and use link_to_page to give the user a button to the right screen when you tell them to do something in the app.
+- Music numbers (streams, sales, revenue) come from reports the band imported and numbers they entered. They can be incomplete: a platform or month with no data is unknown, not zero. Say which period and platforms a number covers. Spotify no longer shares follower counts or popularity with this app, so do not expect them.
 
 Manager notes:
 - Manager notes are your long-term memory for this band: goals, decisions, commitments, and insights that should shape future advice. They appear in every conversation.
@@ -86,6 +87,20 @@ export const CHAT_CONTEXT_LABELS = {
   comingSoon: 'Sections coming soon (no data yet)',
   completeness: 'Profile completeness',
   missing: 'Missing',
+  catalog: 'Music catalog',
+  catalogEmpty: 'No releases or tracks added yet.',
+  catalogCounts: (releases: number, tracks: number) => `${releases} releases, ${tracks} tracks`,
+  recentReleases: 'Most recent releases',
+  undated: 'no date',
+  totals12m: 'Last 12 months (from imported and entered numbers)',
+  totalsLine: (streams: number, sales: number, revenue: number, currency: string) =>
+    `${streams} streams, ${sales} sales, ${revenue} ${currency} revenue`,
+  noStats: 'No stats imported yet.',
+  topTracks: 'Top tracks by streams, last 12 months',
+  spotifyLinked: 'Spotify artist linked',
+  spotifyNotLinked: 'Spotify artist not linked',
+  lastImport: 'Last stats import',
+  otherCurrencies: 'Revenue in other currencies not included',
 } as const;
 
 // Tool descriptions the model reads. Names and schemas live in src/server/ai/tools/.
@@ -98,6 +113,12 @@ export const TOOL_DESCRIPTIONS = {
     'Saves a manager note: a goal, decision, commitment, or insight that should shape future advice. The user sees the note and must confirm before it is saved. Write the text as one self-contained sentence.',
   link_to_page:
     'Shows the user a button that opens a page in the app. Use it when you tell them to do something on a specific page. The page must be one of the ids listed in the context.',
+  list_catalog:
+    'Lists the band’s releases and their tracks: type, release date, ISRC/UPC presence, and streams over the last 12 months. Use it before advising on release strategy or when you need exact titles.',
+  get_track_stats:
+    'Returns one track’s numbers for a period: totals and monthly values for streams, sales, and revenue, split by platform, plus Spotify popularity if known. Identify the track by title (or id).',
+  compare_tracks:
+    'Compares 2 to 8 tracks on one metric (streams, sales, or revenue) month by month over a period, with totals. Identify tracks by title (or id).',
 } as const;
 
 // Descriptions for tool input fields.
@@ -107,6 +128,10 @@ export const TOOL_FIELD_DESCRIPTIONS = {
   noteText: 'The note, as one self-contained sentence.',
   pageId: 'The id of the page to open.',
   linkLabel: 'Optional button text, for example "Add your lineup".',
+  track: 'The track title as it appears in the catalog, or its id.',
+  tracks: 'Track titles (or ids) to compare.',
+  metric: 'Which number to compare.',
+  months: 'How many months back to include, counting the current month.',
 } as const;
 
 // Tool results the model reads when an action is declined or skipped.
@@ -119,4 +144,7 @@ export const TOOL_RESULT_TEXT = {
   unknownTool: 'Unknown tool.',
   failed: 'The tool failed because of a server error. Tell the user it did not work.',
   linkShown: 'The button is shown to the user.',
+  trackNotFound: 'No track with that title. Call list_catalog for exact titles.',
+  trackAmbiguous: 'Several tracks match that title. Use one of these ids instead.',
+  noStatsForPeriod: 'No numbers recorded for this period. That means unknown, not zero.',
 } as const;

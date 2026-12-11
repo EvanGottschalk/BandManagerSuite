@@ -1,6 +1,61 @@
 import { BYTE_UNITS } from '@config/copy';
+import { COMPACT_NUMBER_FROM, DISPLAY_LOCALE } from '@config/ui_config';
 
 const STEP = 1024;
+const SECONDS_PER_MINUTE = 60;
+
+/** 12345 -> "12,345" */
+export function formatNumber(value: number): string {
+  return new Intl.NumberFormat(DISPLAY_LOCALE, { maximumFractionDigits: 0 }).format(value);
+}
+
+/** 12345 -> "12.3K"; small numbers stay exact. */
+export function formatCompact(value: number): string {
+  if (Math.abs(value) < COMPACT_NUMBER_FROM) return formatNumber(value);
+  return new Intl.NumberFormat(DISPLAY_LOCALE, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+}
+
+/** 1234.5, "USD" -> "$1,234.50" */
+export function formatMoney(value: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat(DISPLAY_LOCALE, { style: 'currency', currency }).format(value);
+  } catch {
+    // Unknown currency code: show the number and the code.
+    return `${value.toFixed(2)} ${currency}`;
+  }
+}
+
+/** "2026-03" -> "Mar 2026" (short) or "March 2026". */
+export function formatMonth(month: string, style: 'short' | 'long' = 'short'): string {
+  const [year, m] = month.split('-').map(Number);
+  if (!year || !m) return month;
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { month: style, year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, m - 1, 1)),
+  );
+}
+
+/** A Date (stored as a UTC day) -> "Mar 14, 2026". */
+export function formatDay(date: Date): string {
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
+}
+
+/** A moment -> "Mar 14, 2026, 6:02 AM" in the viewer's time zone. */
+export function formatDateTime(date: Date): string {
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+}
+
+/** 225 -> "3:45" */
+export function formatDuration(seconds: number): string {
+  const minutes = Math.floor(seconds / SECONDS_PER_MINUTE);
+  return `${minutes}:${String(seconds % SECONDS_PER_MINUTE).padStart(2, '0')}`;
+}
+
+/** "3:45" -> 225, "1:02:03" -> 3723, "200" -> 200 seconds; null if unreadable. */
+export function parseDuration(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^\d+(?::[0-5]?\d){0,2}$/.test(trimmed)) return null;
+  return trimmed.split(':').reduce((total, part) => total * SECONDS_PER_MINUTE + Number(part), 0);
+}
 
 /** 1536 -> "1.5 KB", 25 * 1024 * 1024 -> "25 MB". */
 export function formatBytes(bytes: number): string {

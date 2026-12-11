@@ -42,6 +42,16 @@ export const THEME_COLORS = {
     danger: '#FF6B6B',
     dangerSoft: 'rgba(255, 107, 107, 0.14)',
     overlay: 'rgba(0, 0, 0, 0.6)', // Behind modals / drawers
+    // Chart series colors, in fixed order (slot 1 = first series). A categorical palette
+    // checked for color-blind separation against the dark surface; see CHART_SERIES_KEYS.
+    chart1: '#338CED', // blue
+    chart2: '#E76624', // orange
+    chart3: '#00A888', // aqua
+    chart4: '#D28E05', // yellow
+    chart5: '#E24D8B', // magenta
+    chart6: '#0AAC23', // green
+    chart7: '#9887EF', // violet
+    chart8: '#EB6263', // red
   },
   light: {
     canvas: '#F4F1E9', // Warm cream page background (the logo inverted)
@@ -64,8 +74,31 @@ export const THEME_COLORS = {
     danger: '#C62828',
     dangerSoft: 'rgba(198, 40, 40, 0.08)',
     overlay: 'rgba(10, 10, 10, 0.35)',
+    // Same hues as dark, stepped for the light surface. Some sit below 3:1 contrast here,
+    // so every chart also shows its numbers in a table.
+    chart1: '#257DE0',
+    chart2: '#F47230',
+    chart3: '#00B894',
+    chart4: '#F2A600',
+    chart5: '#EE7FAC',
+    chart6: '#008A17',
+    chart7: '#6A4CE2',
+    chart8: '#EC4647',
   },
 } as const;
+
+// Chart series slots, in order. Series get colors by a fixed position (a platform's place in
+// STAT_PLATFORMS, a compared track's slot), never by rank, so filtering doesn't repaint them.
+export const CHART_SERIES_KEYS = [
+  'chart1',
+  'chart2',
+  'chart3',
+  'chart4',
+  'chart5',
+  'chart6',
+  'chart7',
+  'chart8',
+] as const;
 
 export type ThemeColorKey = keyof (typeof THEME_COLORS)['dark'];
 

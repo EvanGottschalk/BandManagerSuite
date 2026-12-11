@@ -1,6 +1,6 @@
 # App UI Architecture
 
-> **Status:** The shell, sign-in, onboarding, and section placeholders are built (Phase 0). Band Profile and the public EPK are built (Phase 1). The Band Manager chat is built (Phase 2). Other sections' sub-views are still planned. The AI guide chats are also given this map so they can direct users around the UI.
+> **Status:** The shell, sign-in, onboarding, and section placeholders are built (Phase 0). Band Profile and the public EPK are built (Phase 1). The Band Manager chat is built (Phase 2). The Music Manager is built (Phase 3). Other sections' sub-views are still planned. The AI guide chats are also given this map so they can direct users around the UI.
 
 ## 1. Shell ✅
 
@@ -45,7 +45,7 @@ Routes marked ✅ are built. Every other section route exists as a placeholder (
 | `/profile` | Band Profile ✅ | Tabs: **Details** (`/profile`: form, AI bio, completeness meter, EPK card) · **Members** (`/profile/members`) · **Media** (`/profile/media`) |
 | `/epk/[slug]` | Public EPK ✅ | Public, no shell, no sign-in. 404 unless an owner published it. |
 | `/manager` | Band Manager chat ✅ | Full-height page. Desktop: thread list + AI usage meter (left) · chat · manager notes (right, from xl). Below lg/xl, "Chats" and "Notes" open as sheets. `/manager` = new chat (starter prompts); `/manager/[threadId]` = a conversation (404 if not the active band's). |
-| `/music` | Music Manager | Catalog grid/list · `/music/[releaseId]` · `/music/track/[trackId]` stats · Import |
+| `/music` | Music Manager ✅ | Tabs: **Catalog** (`/music`: release grid, tracks without a release, "New release") · **Stats** (`/music/stats?metric=&range=&tracks=`: tiles, monthly chart by platform, by platform, top tracks, track comparison) · **Import** (`/music/import`: CSV wizard + past imports with Undo) · **Spotify** (`/music/spotify`: link artist, Sync now, Unlink). Release page: `/music/releases/[releaseId]` (artwork, details, tracklist, streams chart; 404 if not the active band's). A track's chart icon opens Stats with that track compared. |
 | `/gigs` | Gigs | Calendar · List (upcoming/past) · Booking pipeline · Venues · `/gigs/[gigId]` detail · `/gigs/venues/[venueId]` |
 | `/promotion/direct` | Direct Promotion | Campaigns · Pipeline board · Contacts · Compose/Review drafts · Guide chat panel |
 | `/promotion/social` | Social Media Promotion | Calendar · Generator · Approval queue · Analytics · Guide chat panel |
@@ -56,7 +56,10 @@ Routes marked ✅ are built. Every other section route exists as a placeholder (
 
 | From | To | How |
 |------|----|-----|
-| Any AI chat | Any built section | Deep-link buttons in AI messages (`link_to_page` tool; only built pages and the Band Profile tabs) ✅ |
+| Any AI chat | Any built section | Deep-link buttons in AI messages (`link_to_page` tool; only built pages and the Band Profile and Music Manager tabs) ✅ |
+| Band Manager | Music Manager data | Catalog summary in context; `list_catalog`, `get_track_stats`, `compare_tracks` tools ✅ |
+| Music → Release artwork | Band Profile → Media | The artwork picker lists library images; uploads land in the library too ✅ |
+| Music → Catalog / Stats empty states | Music → Spotify / Import | "Link Spotify", "Import stats" buttons ✅ |
 | Band Manager ↔ Manager notes | Every Band Manager conversation | Notes are in every chat's context. The AI offers to save new ones (confirm card); the notes panel edits them ✅ |
 | Band Manager | Music / Gigs / Finance / Direct / Social | Tool calls create drafts. A result card links to the created item. |
 | Band Profile → Media | Social Generator, Direct Compose | Media picker modal reads from the Media Library |
@@ -86,6 +89,12 @@ Routes marked ✅ are built. Every other section route exists as a placeholder (
   - `ChatPanel` (`src/components/chat/`): streaming messages with Markdown, a three-dot "thinking" indicator, tool cards, confirm/decline buttons, starter prompts, Stop, Retry, and an auto-growing composer (Enter sends, Shift+Enter adds a line). Viewers see the conversation read-only. Used full-page by the Band Manager; the promotion guides will reuse it in a side panel (desktop) or sheet (mobile).
   - **Tool cards:** read tools show as a small chip ("Checked your profile"); `link_to_page` shows a button; write tools show a **confirmation card** with Confirm / Not now. Sending a new message instead skips the action.
   - **Full-height page** pattern (`FULL_HEIGHT_PAGE_CLASSES` in `config/ui_config.ts`) for screens that fill the viewport.
+- **Built (Phase 3):**
+  - `SectionTabs` (shared pill tabs; `ProfileTabs` now uses it). A tab can stay active on child pages (`activeUnder`).
+  - `SelectField` (labeled native select).
+  - **Charts** (`src/components/music/charts/Charts.tsx`, Recharts): stacked monthly bars, monthly lines, and HTML ranked bars. Colors come from the theme's `chart1`–`chart8` tokens (a color-blind-checked palette, in both themes). Each series keeps a fixed color slot (a platform's place in config, a compared track's slot), so filtering never repaints the others. Every chart has a legend (2+ series), a hover tooltip, and a "Show as table" view.
+  - **Filter row** above charts (metric pills + period select), stored in the URL so views can be linked.
+  - **Stat tiles** (label + one big number).
 - **Confirmation cards:** shown for any AI write action or outbound action (built for manager notes; later phases reuse them).
 - **Empty states:** each includes a primary CTA and an "Ask the AI" shortcut.
 - **Charts:** a common wrapper with time-range selector, compare toggle, and theme-aware colors (purple and green accents).

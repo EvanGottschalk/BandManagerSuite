@@ -1,7 +1,7 @@
 # 1 - Initial Development Plan
 
-**Status:** Phases 0, 1, and 2 built (2026-12-08 / 2026-12-09). None has been tested against a live database yet (see the open items under each phase). Phase 3 is next.
-**Created:** 2026-12-07 · **Updated:** 2026-12-09
+**Status:** Phases 0–3 built (2026-12-08 to 2026-12-10). None has been tested against a live database yet (see the open items under each phase). Phase 4 is next.
+**Created:** 2026-12-07 · **Updated:** 2026-12-10
 **Source:** `docs/dev_notes/App Initial Description.md`
 
 ---
@@ -201,7 +201,20 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - **Band Manager** section: full-screen chat, thread list, and "manager notes" memory. Starter prompts such as "What should I focus on this month?" and "Build me a 90-day release plan".
 - Band Manager tools are read-only at first, and gain write tools as the other sections ship.
 
-### Phase 3: Music Manager
+### Phase 3: Music Manager ✅ (built 2026-12-10)
+
+> **Where the build differs from this plan** (see `Features/4 - Music Manager (Catalog, Stats, CSV Import, Spotify).md`):
+> - **Spotify sync is catalog-only in practice.** Spotify's February 2026 Development Mode changes removed artist followers/popularity and track/album popularity, removed the batch endpoints, and capped search at 10 results. The sync imports releases, tracks, artwork, UPCs, and ISRCs (one lookup per track), and stores followers/popularity only if Spotify sends them (apps with extended access). Streams come from CSV imports.
+> - The Spotify link needs no user sign-in (Client Credentials, public catalog data), so there are no OAuth tokens to encrypt yet.
+> - The CSV importer uses column mapping with presets (header-name guesses you can correct), a check step before saving, and Undo per import. Stats are stored per track, platform, day or month, and source; when sources overlap for the same month, one wins by priority instead of adding up.
+> - Hand entry of numbers per track and month was added (Plan §2.4 "manual entry as a first-class path").
+> - Artwork is a media-library image (picked or uploaded from the release page) or Spotify's image.
+> - Revenue totals use one currency (`DEFAULT_CURRENCY`, USD); other currencies are listed as "not included" until Phase 4 adds conversion.
+> - The Band Manager also got `list_catalog` and a catalog summary in its context, besides `get_track_stats` and `compare_tracks`.
+> - Added `recharts` and `inngest` (v4). Shared: `SectionTabs`, `SelectField`, chart components, and 8 chart color tokens in `config/theme.ts`.
+> - Not built: per-track pages (a track's chart icon opens Stats with it compared instead), listeners/saves metrics, artist-level stats from CSV (Spotify for Artists audience timeline), demo releases in the seed (nothing about Night Delay is invented).
+> - **Open item:** not tested against a live database, Spotify, Inngest, or the Anthropic API. Typecheck, lint, 99 unit tests, production build, and a route smoke test pass.
+
 - Catalog CRUD (releases and tracks) with artwork.
 - Spotify connection: search and link the artist, then sync catalog, followers, and popularity on a daily Inngest job.
 - CSV importers for Spotify for Artists, DistroKid, Bandcamp, and a generic template.
@@ -276,4 +289,5 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - ✅ `Features/1 - App Foundation (Shell, Theme, Sign-in, Bands).md` (Phase 0)
 - ✅ `Features/2 - Band Profile (Details, Lineup, Media, EPK, AI Bio).md` (Phase 1)
 - ✅ `Features/3 - Band Manager (AI Chat, Tools, Manager Notes).md` (Phase 2)
+- ✅ `Features/4 - Music Manager (Catalog, Stats, CSV Import, Spotify).md` (Phase 3)
 - ⏳ More `Features/*.md` files as each feature is built

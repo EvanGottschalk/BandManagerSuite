@@ -1,6 +1,7 @@
 // BandManagerSuite database schema.
 // Phase 0: auth (Auth.js models), bands, memberships. Phase 1: band profile, lineup, media library.
 // Phase 2: AI chat threads, manager notes, AI usage.
+// Phase 3: music catalog (releases, tracks), track stats, CSV imports, platform connections.
 // See docs/dev_notes/Plans/1 - Initial Development Plan.md §5 for the full target model.
 
 generator client {
@@ -32,7 +33,8 @@ model User {
   chatThreads     ChatThread[]
   managerNotes    ManagerNote[]
   aiUsage         AiUsage[]
-  createdAt      DateTime        @default(now())
+  statImports     StatImport[]
+  createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 }
 
@@ -89,19 +91,24 @@ enum MembershipRole {
 }
 
 model Band {
-  id          String       @id @default(cuid())
-  slug        String       @unique
-  name        String
-  profile     BandProfile?
-  memberships Membership[]
-  lineup      BandMember[]
-  media       MediaAsset[]
-  chatThreads ChatThread[]
-  notes       ManagerNote[]
-  aiUsage     AiUsage[]
-  activeFor   User[]       @relation("ActiveBand")
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id            String                 @id @default(cuid())
+  slug          String                 @unique
+  name          String
+  profile       BandProfile?
+  memberships   Membership[]
+  lineup        BandMember[]
+  media         MediaAsset[]
+  chatThreads   ChatThread[]
+  notes         ManagerNote[]
+  aiUsage       AiUsage[]
+  releases      Release[]
+  tracks        Track[]
+  statImports   StatImport[]
+  connections   PlatformConnection[]
+  platformStats PlatformStatSnapshot[]
+  activeFor     User[]                 @relation("ActiveBand")
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
 }
 
 model Membership {
@@ -185,6 +192,7 @@ model MediaAsset {
   inEpk        Boolean     @default(false) // Shown / downloadable on the public EPK
   uploadedById String?
   uploadedBy   User?       @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  artworkFor   Release[]
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
@@ -275,4 +283,152 @@ model AiUsage {
   createdAt        DateTime @default(now())
 
   @@index([bandId, createdAt])
+}
+
+// -----------------------------------------------------------------------------
+// Music catalog, track stats, imports, platform connections (Phase 3)
+// -----------------------------------------------------------------------------
+
+enum ReleaseType {
+  single
+  ep
+  album
+  compilation
+}
+
+model Release {
+  id             String      @id @default(cuid())
+  bandId         String
+  band           Band        @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  title          String
+  type           ReleaseType @default(single)
+  releaseDate    DateTime?   @db.Date
+  upc            String?
+  label          String?
+  notes          String?
+  // Artwork: a file from the media library, or (for releases synced from Spotify) an external image URL.
+  artworkAssetId String?
+  artworkAsset   MediaAsset? @relation(fields: [artworkAssetId], references: [id], onDelete: SetNull)
+  artworkUrl     String?
+  spotifyId      String?
+  spotifyUrl     String?
+  tracks         Track[]
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([bandId, spotifyId])
+  @@index([bandId, releaseDate])
+}
+
+// A song. Usually on a release; tracks created by a stats import may have no release yet.
+model Track {
+  id          String              @id @default(cuid())
+  bandId      String
+  band        Band                @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  releaseId   String?
+  release     Release?            @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  title       String
+  isrc        String?
+  durationSec Int?
+  position    Int                 @default(0) // Order on the release
+  spotifyId   String?
+  spotifyUrl  String?
+  stats       TrackStatSnapshot[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@unique([bandId, spotifyId])
+  @@index([bandId, isrc])
+  @@index([releaseId, position])
+}
+
+// Where a stats row came from. Also decides which source wins when two report the same
+// track, platform, and month (STAT_SOURCES priority in config/music.ts).
+enum StatSource {
+  spotify_api
+  spotify_for_artists
+  distrokid
+  bandcamp
+  csv
+  manual
+}
+
+enum StatGranularity {
+  day
+  month
+}
+
+// Numbers for one track on one platform for one day or month. Counts are for that period
+// (not running totals). `popularity` is a 0–100 level from the Spotify API, when available.
+model TrackStatSnapshot {
+  id          String          @id @default(cuid())
+  bandId      String
+  trackId     String
+  track       Track           @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  platform    String // Platform id from config/music.ts (STAT_PLATFORMS)
+  granularity StatGranularity
+  date        DateTime        @db.Date // The day, or the first day of the month
+  source      StatSource
+  streams     Int?
+  sales       Int?
+  revenue     Decimal?        @db.Decimal(14, 6)
+  currency    String?
+  popularity  Int?
+  importId    String?
+  import      StatImport?     @relation(fields: [importId], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@unique([trackId, platform, granularity, date, source])
+  @@index([bandId, date])
+}
+
+// One CSV upload. Deleting it removes the rows it wrote (unless a later import replaced them).
+model StatImport {
+  id           String              @id @default(cuid())
+  bandId       String
+  band         Band                @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  source       StatSource
+  fileName     String
+  rowsRead     Int
+  rowsImported Int
+  createdById  String?
+  createdBy    User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  snapshots    TrackStatSnapshot[]
+  createdAt    DateTime            @default(now())
+
+  @@index([bandId, createdAt])
+}
+
+// A band's link to an outside platform (Spotify artist in Phase 3; social accounts in Phase 7).
+model PlatformConnection {
+  id             String    @id @default(cuid())
+  bandId         String
+  band           Band      @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  platform       String // Platform id from config/integrations.ts
+  accountId      String
+  accountName    String
+  accountUrl     String?
+  imageUrl       String?
+  lastSyncedAt   DateTime?
+  lastSyncOk     Boolean?
+  lastSyncDetail String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([bandId, platform])
+}
+
+// Artist-level numbers per platform per day (followers, popularity).
+model PlatformStatSnapshot {
+  id         String   @id @default(cuid())
+  bandId     String
+  band       Band     @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  platform   String
+  date       DateTime @db.Date
+  followers  Int?
+  popularity Int?
+  createdAt  DateTime @default(now())
+
+  @@unique([bandId, platform, date])
 }

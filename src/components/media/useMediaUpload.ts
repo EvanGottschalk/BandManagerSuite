@@ -51,12 +51,14 @@ export function useMediaUpload(bandId: string) {
   const [uploads, setUploads] = useState<UploadItem[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
 
+  /** Uploads the files; resolves with the ids of the assets that finished. */
   const upload = useCallback(
-    async (files: File[]) => {
+    async (files: File[]): Promise<string[]> => {
       setErrors([]);
+      const done: string[] = [];
       if (files.length > MEDIA_MAX_FILES_PER_UPLOAD) {
         setErrors([MEDIA_COPY.tooManyFiles(MEDIA_MAX_FILES_PER_UPLOAD)]);
-        return;
+        return done;
       }
 
       const failures: string[] = [];
@@ -92,11 +94,13 @@ export function useMediaUpload(bandId: string) {
           continue;
         }
         const finish = await finishMediaUploadAction(bandId, start.assetId);
-        if (!finish.ok) failures.push(finish.error);
+        if (finish.ok) done.push(start.assetId);
+        else failures.push(finish.error);
         remove(item.key);
       }
 
       setErrors(failures);
+      return done;
     },
     [bandId],
   );

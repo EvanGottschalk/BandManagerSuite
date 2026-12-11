@@ -68,6 +68,13 @@ export const AI_CACHE_CONTROL = { type: 'ephemeral' } as const;
 export const AI_CONTEXT_LIMITS = {
   notes: 40, // Most recent manager notes
   mediaItems: 50, // Rows returned by the list_media tool
+  recentReleases: 5, // Releases listed in the chat context
+  topTracks: 5, // Top tracks listed in the chat context
+  catalogReleases: 60, // Releases returned by the list_catalog tool
+  statsMonthsDefault: 12, // Period for get_track_stats / compare_tracks when the model gives none
+  statsMonthsMax: 36,
+  compareMin: 2,
+  ambiguousShown: 8, // Candidate tracks listed when a title is ambiguous
 } as const;
 
 // Manager notes (the Band Manager's memory). Kinds match the ManagerNoteKind enum in prisma/schema.prisma.

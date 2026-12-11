@@ -1,19 +1,29 @@
 import { PROFILE_TABS } from '@config/band_profile';
-import { BUILT_THROUGH_PHASE, NAV_SECTIONS, PAGE_LABEL_SEPARATOR } from '@config/navigation';
+import { MUSIC_TABS } from '@config/music';
+import { BUILT_THROUGH_PHASE, NAV_SECTIONS, PAGE_LABEL_SEPARATOR, type NavSectionId } from '@config/navigation';
 
 export type AppPage = { id: string; label: string; href: string };
 
 const builtSections = () => NAV_SECTIONS.filter((s) => s.plannedPhase <= BUILT_THROUGH_PHASE);
 
-/** Pages the AI may link to with link_to_page: built sections plus the Band Profile sub-pages. */
+// Sections with sub-page tabs. Each tab except the first (the section's own page) becomes
+// a linkable page with the id `<section>_<tab>`.
+const SECTION_TABS: { section: NavSectionId; tabs: readonly { id: string; label: string; href: string }[] }[] = [
+  { section: 'profile', tabs: PROFILE_TABS },
+  { section: 'music', tabs: MUSIC_TABS },
+];
+
+/** Pages the AI may link to with link_to_page: built sections plus their sub-page tabs. */
 export function linkablePages(): AppPage[] {
-  const profile = NAV_SECTIONS.find((s) => s.id === 'profile');
-  const sections = builtSections().map((s) => ({ id: s.id, label: s.label, href: s.href }));
-  const tabs = PROFILE_TABS.filter((t) => t.href !== profile?.href).map((t) => ({
-    id: `profile_${t.id}`,
-    label: `${profile?.label ?? ''}${PAGE_LABEL_SEPARATOR}${t.label}`,
-    href: t.href,
-  }));
+  const built = builtSections();
+  const sections = built.map((s) => ({ id: s.id, label: s.label, href: s.href }));
+  const tabs = SECTION_TABS.flatMap(({ section, tabs: list }) => {
+    const parent = built.find((s) => s.id === section);
+    if (!parent) return [];
+    return list
+      .filter((t) => t.href !== parent.href)
+      .map((t) => ({ id: `${section}_${t.id}`, label: `${parent.label}${PAGE_LABEL_SEPARATOR}${t.label}`, href: t.href }));
+  });
   return [...sections, ...tabs];
 }
 

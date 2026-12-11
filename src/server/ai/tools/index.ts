@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { TOOL_RESULT_TEXT } from '@config/ai_prompts';
 import type { StoredToolResult } from '@/lib/ai/chat';
 import { getProfileGapsTool, linkToPageTool, listMediaTool, saveManagerNoteTool } from './band';
+import { compareTracksTool, getTrackStatsTool, listCatalogTool } from './music';
 import type { ChatTool, ToolContext } from './types';
 
 /** Every tool the chat personas can use. Personas pick theirs by name (src/server/ai/chat/personas.ts). */
@@ -11,9 +12,19 @@ export const TOOL_REGISTRY: readonly ChatTool[] = [
   listMediaTool,
   saveManagerNoteTool,
   linkToPageTool,
+  listCatalogTool,
+  getTrackStatsTool,
+  compareTracksTool,
 ] as ChatTool[];
 
-export type ToolName = 'get_profile_gaps' | 'list_media' | 'save_manager_note' | 'link_to_page';
+export type ToolName =
+  | 'get_profile_gaps'
+  | 'list_media'
+  | 'save_manager_note'
+  | 'link_to_page'
+  | 'list_catalog'
+  | 'get_track_stats'
+  | 'compare_tracks';
 
 export function getTool(name: string): ChatTool | undefined {
   return TOOL_REGISTRY.find((t) => t.name === name);

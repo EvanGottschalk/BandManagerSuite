@@ -53,6 +53,12 @@ export const FULL_HEIGHT_PAGE_CLASSES =
   'h-[calc(100dvh-var(--bms-top-bar-height)-var(--bms-mobile-tab-bar-height)-env(safe-area-inset-bottom)-3rem)] ' +
   'lg:h-[calc(100dvh-var(--bms-top-bar-height)-5.5rem)]';
 
+// Locale for numbers, money, and dates shown in the app (Intl formatting).
+export const DISPLAY_LOCALE = 'en-US';
+
+// Numbers at or above this are shortened in chart axes and tiles ("12.3K").
+export const COMPACT_NUMBER_FROM = 10_000;
+
 // Validation limits for the onboarding "create band" form (src/server/bands/actions.ts).
 export const BAND_FORM_LIMITS = {
   nameMaxLength: 80,
