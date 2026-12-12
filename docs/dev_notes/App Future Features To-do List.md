@@ -11,4 +11,5 @@ Items deferred from `Plans/1 - Initial Development Plan.md`, roughly by priority
 - [ ] **AI marketing creative.** Image and video generation for posts, flyers, and gig posters.
 - [ ] **Release planner.** Distribution timeline, pre-save campaigns, playlist pitching deadlines.
 - [ ] **Apple Music, Amazon Music, SoundCloud stats.**
+- [ ] **More money tools** (deferred from Phase 4): bank-statement CSV import with category rules, recurring entries, receipt attachments, budgets per category, and a per-band base currency.
 - [ ] **Native app-store builds** (Capacitor), if PWA limits become a problem.

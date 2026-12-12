@@ -1,6 +1,6 @@
 # App UI Architecture
 
-> **Status:** The shell, sign-in, onboarding, and section placeholders are built (Phase 0). Band Profile and the public EPK are built (Phase 1). The Band Manager chat is built (Phase 2). The Music Manager is built (Phase 3). Other sections' sub-views are still planned. The AI guide chats are also given this map so they can direct users around the UI.
+> **Status:** The shell, sign-in, onboarding, and section placeholders are built (Phase 0). Band Profile and the public EPK are built (Phase 1). The Band Manager chat is built (Phase 2). The Music Manager is built (Phase 3). Costs & Revenue is built (Phase 4). Other sections' sub-views are still planned. The AI guide chats are also given this map so they can direct users around the UI.
 
 ## 1. Shell ✅
 
@@ -49,7 +49,7 @@ Routes marked ✅ are built. Every other section route exists as a placeholder (
 | `/gigs` | Gigs | Calendar · List (upcoming/past) · Booking pipeline · Venues · `/gigs/[gigId]` detail · `/gigs/venues/[venueId]` |
 | `/promotion/direct` | Direct Promotion | Campaigns · Pipeline board · Contacts · Compose/Review drafts · Guide chat panel |
 | `/promotion/social` | Social Media Promotion | Calendar · Generator · Approval queue · Analytics · Guide chat panel |
-| `/finance` | Costs & Revenue | Dashboard · Ledger · Projections · Import |
+| `/finance` | Costs & Revenue ✅ | Tabs: **Overview** (`/finance?range=`: tiles, revenue vs. expenses by month, running total, by category, revenue by release, revenue by gig placeholder) · **Ledger** (`/finance/ledger?kind=&category=&release=&range=&q=&page=`: filters, totals, table on desktop / list on phones, add/edit in a dialog, two-step delete) · **Projections** (`/finance/projections`: grouped sliders, live tiles and charts, saved scenarios, compare up to 4, "Use my numbers", "Ask the Band Manager") · **Import** (`/finance/import`: the shared CSV wizard, earnings → revenue entries, plus past imports with Undo) |
 | `/settings` | Settings | Account · Bands & Members · Appearance · Connections · AI · Notifications · Data |
 
 ## 3. Cross-Section Connections
@@ -69,7 +69,10 @@ Routes marked ✅ are built. Every other section route exists as a placeholder (
 | Gigs → Venues / booking contacts | Direct Promotion → Contacts | Shared contact records (type venue/booker/promoter) |
 | Social Calendar | Gigs, Music | Gigs and release dates are shown as reference events |
 | Settings → Connections | Music, Social, Direct | Empty states in those sections link to the connection they need |
-| Finance → Projections | Band Manager | "Ask the manager about this scenario" sends the scenario into chat |
+| Finance → Projections | Band Manager | "Ask the Band Manager about this" opens a new chat with the scenario pre-filled in the message box (`/manager?prompt=`) ✅ |
+| Band Manager | Costs & Revenue | Money summary in context; `get_financial_summary`, `run_projection`, and `add_transaction` (confirmation card) ✅ |
+| Music → Import ↔ Costs & Revenue → Import | Each other | One wizard: a report's song numbers go to Stats and/or its earnings to the Ledger; both pages list the same imports with Undo ✅ |
+| Music → Release | Costs & Revenue | Ledger entries can link to a release; Overview shows revenue by release ✅ |
 | Onboarding | Band Profile | Partial profile. A completeness meter on Profile prompts the user to finish. ✅ |
 | Band Profile → saved profile + lineup | AI bio writer (Phase 1), all AI personas (Phase 2+) | `buildBandContext()` turns the profile into prompt context ✅ |
 | Signed-out visit to any section | `/signin` | Server redirect from the `(app)` layout ✅ |
@@ -95,6 +98,14 @@ Routes marked ✅ are built. Every other section route exists as a placeholder (
   - **Charts** (`src/components/music/charts/Charts.tsx`, Recharts): stacked monthly bars, monthly lines, and HTML ranked bars. Colors come from the theme's `chart1`–`chart8` tokens (a color-blind-checked palette, in both themes). Each series keeps a fixed color slot (a platform's place in config, a compared track's slot), so filtering never repaints the others. Every chart has a legend (2+ series), a hover tooltip, and a "Show as table" view.
   - **Filter row** above charts (metric pills + period select), stored in the URL so views can be linked.
   - **Stat tiles** (label + one big number).
+- **Built (Phase 4):**
+  - `StatTile` and `ChartCard` moved to `src/components/ui/StatTile.tsx` (shared by Music and Finance).
+  - Side-by-side monthly bars (`StackedMonthlyBars stacked={false}`) for measures that don't add up (revenue next to expenses), and a dashed zero line on running totals.
+  - Fixed colors: revenue and expenses keep their chart slots on every finance chart.
+  - **Slider + number box** inputs (Projections), with `aria-valuetext` in the field's unit.
+  - **Responsive data table** pattern: a table from `md` up, a stacked list on phones (Ledger).
+  - URL-driven filters through `useQueryParams` (`src/lib/client/useQueryParams.ts`).
+  - The chat's write-action confirmation card is now a shared frame (`ActionCard` in `ToolCard.tsx`), used by manager notes and ledger entries.
 - **Confirmation cards:** shown for any AI write action or outbound action (built for manager notes; later phases reuse them).
 - **Empty states:** each includes a primary CTA and an "Ask the AI" shortcut.
 - **Charts:** a common wrapper with time-range selector, compare toggle, and theme-aware colors (purple and green accents).

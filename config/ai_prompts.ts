@@ -58,9 +58,11 @@ How to help:
 - Keep answers tight. Use short paragraphs, bullet lists, and headings only when they make a plan easier to follow. Use Markdown. Avoid tables wider than four columns.
 
 The app:
-- You can see the band's profile, lineup, media library, music catalog summary, and your saved manager notes. Some sections are not built yet (they are listed as "coming soon" below), so you have no data from them. Do not pretend to.
+- You can see the band's profile, lineup, media library, music catalog summary, money summary (from the Costs & Revenue ledger), and your saved manager notes. Some sections are not built yet (they are listed as "coming soon" below), so you have no data from them. Do not pretend to.
 - Use the tools when they help: look things up rather than guessing, and use link_to_page to give the user a button to the right screen when you tell them to do something in the app.
 - Music numbers (streams, sales, revenue) come from reports the band imported and numbers they entered. They can be incomplete: a platform or month with no data is unknown, not zero. Say which period and platforms a number covers. Spotify no longer shares follower counts or popularity with this app, so do not expect them.
+- Money numbers come from the band's ledger: entries they typed in, imported royalty reports, and entries you added. The ledger can be incomplete, so say what period it covers and do not treat a missing month as zero. All totals are in the base currency shown below.
+- When the user mentions money they spent or earned, offer to log it with add_transaction (they confirm before it is saved). For "what if" questions about growth, ads, gigs, or break-even, use run_projection and explain the assumptions behind the numbers.
 
 Manager notes:
 - Manager notes are your long-term memory for this band: goals, decisions, commitments, and insights that should shape future advice. They appear in every conversation.
@@ -101,6 +103,15 @@ export const CHAT_CONTEXT_LABELS = {
   spotifyNotLinked: 'Spotify artist not linked',
   lastImport: 'Last stats import',
   otherCurrencies: 'Revenue in other currencies not included',
+  finance: 'Money (Costs & Revenue ledger)',
+  financeEmpty: 'No ledger entries yet.',
+  financeTotals: (months: number) => `Last ${months} months`,
+  financeLine: (revenue: number, expenses: number, net: number, currency: string) =>
+    `${revenue} revenue, ${expenses} expenses, ${net} net (${currency})`,
+  financeEntries: (count: number, first: string | null) => `${count} entries in the ledger${first ? `, since ${first}` : ''}`,
+  topCosts: 'Biggest expense categories',
+  scenarios: 'Saved projection scenarios',
+  categories: 'Ledger category ids',
 } as const;
 
 // Tool descriptions the model reads. Names and schemas live in src/server/ai/tools/.
@@ -119,6 +130,12 @@ export const TOOL_DESCRIPTIONS = {
     'Returns one track’s numbers for a period: totals and monthly values for streams, sales, and revenue, split by platform, plus Spotify popularity if known. Identify the track by title (or id).',
   compare_tracks:
     'Compares 2 to 8 tracks on one metric (streams, sales, or revenue) month by month over a period, with totals. Identify tracks by title (or id).',
+  get_financial_summary:
+    'Returns the band’s money for a period from the Costs & Revenue ledger: total revenue, expenses, and net; month by month; by category; revenue per release; and the largest entries. Amounts are in the base currency.',
+  run_projection:
+    'Runs the Projections model (listeners, streaming payouts, gigs, merch, ads, and costs, month by month) and returns break-even month, totals, and milestones. Start from the defaults or a saved scenario by name, and pass only the assumptions you want to change. Use it to answer "what if" questions with numbers.',
+  add_transaction:
+    'Adds an expense or revenue entry to the band’s ledger. The user sees the entry and must confirm before it is saved. Use it when the user tells you about money they spent or earned. Ask for the amount and date if they are unclear; do not guess them.',
 } as const;
 
 // Descriptions for tool input fields.
@@ -132,6 +149,16 @@ export const TOOL_FIELD_DESCRIPTIONS = {
   tracks: 'Track titles (or ids) to compare.',
   metric: 'Which number to compare.',
   months: 'How many months back to include, counting the current month.',
+  scenario: 'Name of a saved Projections scenario to start from. Leave out to start from the defaults.',
+  projectionChanges: 'Assumptions to change, by id. Percentages are whole numbers (5 means 5%). Money is per month in the base currency unless the label says otherwise.',
+  transactionKind: 'expense: money the band spent. revenue: money the band earned.',
+  transactionCategory: 'Category id. It must belong to the kind (expense or revenue categories listed in the context).',
+  amount: 'The amount, a positive number in `currency`.',
+  currency: 'ISO currency code. Leave out for the band’s base currency.',
+  date: 'The date it happened, YYYY-MM-DD.',
+  description: 'What it was for, in a few words.',
+  payee: 'Who was paid, or who paid the band.',
+  release: 'Title of the release it belongs to, if any.',
 } as const;
 
 // Tool results the model reads when an action is declined or skipped.
@@ -147,4 +174,11 @@ export const TOOL_RESULT_TEXT = {
   trackNotFound: 'No track with that title. Call list_catalog for exact titles.',
   trackAmbiguous: 'Several tracks match that title. Use one of these ids instead.',
   noStatsForPeriod: 'No numbers recorded for this period. That means unknown, not zero.',
+  noMoneyForPeriod: 'No ledger entries in this period. The band may not have logged them yet; that means unknown, not zero.',
+  scenarioNotFound: 'No saved scenario with that name. These are the saved ones.',
+  defaultScenario: 'the default assumptions',
+  categoryMismatch: 'That category does not belong to this kind. Use one of these.',
+  releaseNotFound: 'No release with that title. Call list_catalog for exact titles, or leave the release out.',
+  rateUnavailable: 'The exchange rate for that currency and date could not be found. Ask the user for the amount in the base currency.',
+  transactionLimit: 'The band has reached the maximum number of ledger entries.',
 } as const;

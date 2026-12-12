@@ -25,6 +25,7 @@ export type ChatPanelProps = {
   threadHref: (id: string) => string;
   placeholder: string;
   empty: { title: string; body: string; starterHeading: string; starters: readonly string[] };
+  initialDraft?: string; // Text placed in the message box when the panel opens
 };
 
 /**
@@ -33,7 +34,7 @@ export type ChatPanelProps = {
  */
 export function ChatPanel(props: ChatPanelProps) {
   const { bandId, section, threadId, lastRowId, canWrite } = props;
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(props.initialDraft ?? '');
   const [decisions, setDecisions] = useState<Record<string, boolean>>({});
   const { live, streaming, error, send, stop } = useChatStream({
     bandId,

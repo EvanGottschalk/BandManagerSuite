@@ -57,6 +57,10 @@ export const AI_CHAT_LIMITS = {
   idMaxChars: 64, // Longest id accepted in a chat request (threads, bands, tool calls)
 } as const;
 
+// Query parameter that pre-fills the Band Manager's message box on a new chat
+// (/manager?prompt=...). The user still reviews and sends it.
+export const MANAGER_PROMPT_PARAM = 'prompt';
+
 // Chat sections, matching the ChatSection enum in prisma/schema.prisma.
 export const AI_CHAT_SECTIONS = ['band_manager', 'direct_promo', 'social_promo'] as const;
 
@@ -75,6 +79,13 @@ export const AI_CONTEXT_LIMITS = {
   statsMonthsMax: 36,
   compareMin: 2,
   ambiguousShown: 8, // Candidate tracks listed when a title is ambiguous
+  financeMonthsDefault: 12, // Period for get_financial_summary when the model gives none
+  financeMonthsMax: 60,
+  largestEntries: 10, // Biggest ledger entries returned by get_financial_summary
+  topCostCategories: 3, // Expense categories listed in the chat context
+  scenariosListed: 10, // Saved projection names listed in the context and tool results
+  scenarioNameMaxChars: 80,
+  projectionMilestoneEvery: 6, // run_projection returns every Nth month (plus the first and last)
 } as const;
 
 // Manager notes (the Band Manager's memory). Kinds match the ManagerNoteKind enum in prisma/schema.prisma.

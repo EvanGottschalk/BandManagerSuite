@@ -3,7 +3,7 @@
 import { BarChart3, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useTransition, type ReactNode } from 'react';
+import { useTransition } from 'react';
 import { STATS_COPY } from '@config/copy';
 import {
   COMPARE_MAX_TRACKS,
@@ -21,6 +21,7 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Notice } from '@/components/ui/Notice';
 import { SelectField } from '@/components/ui/SelectField';
+import { ChartCard, StatTile as Tile } from '@/components/ui/StatTile';
 import { cn } from '@/lib/cn';
 import { formatNumber } from '@/lib/format';
 import type { ChartSeries } from '@/lib/music/chartData';
@@ -249,25 +250,5 @@ export function StatsView({
 
       <p className="text-xs text-fg-subtle">{STATS_COPY.sourcesNote}</p>
     </div>
-  );
-}
-
-function Tile({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-card border border-line bg-surface px-4 py-3">
-      <dt className="text-xs text-fg-subtle">{label}</dt>
-      <dd className="mt-1 truncate text-xl font-semibold" title={value}>
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-function ChartCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Card className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold italic tracking-tight">{title}</h2>
-      {children}
-    </Card>
   );
 }

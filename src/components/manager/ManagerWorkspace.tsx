@@ -26,6 +26,7 @@ export type ManagerWorkspaceProps = {
   thread: { id: string; items: ChatItem[]; lastRowId: string | null } | null;
   notes: ManagerNoteView[];
   usage: { ratio: number; low: boolean; exhausted: boolean };
+  initialDraft?: string; // Pre-filled message on a new chat
 };
 
 /**
@@ -88,6 +89,7 @@ export function ManagerWorkspace(props: ManagerWorkspaceProps) {
             canWrite={canWrite}
             threadHref={threadHref}
             placeholder={MANAGER_COPY.inputPlaceholder}
+            initialDraft={thread ? undefined : props.initialDraft}
             empty={{
               title: MANAGER_COPY.emptyTitle,
               body: MANAGER_COPY.emptyBody,

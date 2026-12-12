@@ -1,10 +1,20 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { IMPORT_COPY, VALIDATION_COPY } from '@config/copy';
-import { IMPORT_LIMITS, MUSIC_TABS, STAT_PLATFORMS, TRACK_FORM_LIMITS, type StatPlatformId } from '@config/music';
+import { IMPORT_COPY, LEDGER_COPY, VALIDATION_COPY } from '@config/copy';
+import { BASE_CURRENCY, FINANCE_TABS, TRANSACTION_LIMITS } from '@config/finance';
+import {
+  IMPORT_LIMITS,
+  MUSIC_TABS,
+  STAT_PLATFORMS,
+  STAT_SOURCES,
+  TRACK_FORM_LIMITS,
+  type StatPlatformId,
+} from '@config/music';
 import { Prisma } from '@/generated/prisma/client';
-import { formatBytes, formatNumber } from '@/lib/format';
+import { rateDateFor, royaltyDrafts } from '@/lib/finance/royalties';
+import { round2 } from '@/lib/finance/summary';
+import { formatBytes, formatMonth, formatNumber } from '@/lib/format';
 import { parseCsv } from '@/lib/music/csv';
 import {
   buildTrackMatcher,
@@ -17,16 +27,22 @@ import {
 } from '@/lib/music/importer';
 import { authorizeBand } from '@/server/auth/guard';
 import { prisma } from '@/server/db/client';
+import { getExchangeRates } from '@/server/finance/rates';
 import type { ActionResult } from '@/server/forms';
 
-// CSV stats import. The browser sends the file text plus the column choices; everything is
+// CSV import. The browser sends the file text plus the column choices; everything is
 // parsed and validated again here. `commit: false` only reports what would happen.
+// Targets: per-song numbers for Music → Stats, and/or the report's earnings as revenue
+// entries in Costs & Revenue (one per month, store, and release).
+
+export type ImportTargets = { stats: boolean; ledger: boolean };
 
 export type ImportRequest = ImportOptions & {
   bandId: string;
   fileName: string;
   text: string;
   createMissing: boolean;
+  targets: ImportTargets;
   commit: boolean;
 };
 
@@ -38,6 +54,9 @@ export type ImportSummary = {
   unmatched: string[]; // Song names not in the catalog (first few)
   unmatchedCount: number;
   skipped: Partial<Record<SkipReason, number>>;
+  ledgerEntries: number; // Revenue entries for Costs & Revenue
+  ledgerTotal: number; // Their total in the base currency
+  ledgerNoRate: number; // Entries left out because no exchange rate was found
   committed: boolean;
 };
 
@@ -58,6 +77,8 @@ export async function importStatsAction(request: ImportRequest): Promise<ImportR
 
   const preset = getPreset(request.presetId);
   if (!preset) return { ok: false, error: VALIDATION_COPY.generic };
+  const targets: ImportTargets = { stats: request.targets?.stats === true, ledger: request.targets?.ledger === true };
+  if (!targets.stats && !targets.ledger) return { ok: false, error: IMPORT_COPY.noTarget };
   if (request.platform && !platformIds.has(request.platform)) return { ok: false, error: VALIDATION_COPY.generic };
   if (request.month && !MONTH_PATTERN.test(request.month)) return { ok: false, error: VALIDATION_COPY.invalidMonth };
   if (typeof request.text !== 'string' || request.text.length > IMPORT_LIMITS.maxRequestChars) {
@@ -83,8 +104,12 @@ export async function importStatsAction(request: ImportRequest): Promise<ImportR
   });
 
   // Match songs to tracks.
-  const tracks = await prisma.track.findMany({ where: { bandId }, select: { id: true, title: true, isrc: true } });
+  const tracks = await prisma.track.findMany({
+    where: { bandId },
+    select: { id: true, title: true, isrc: true, releaseId: true },
+  });
   const match = buildTrackMatcher(tracks);
+  const releaseOf = new Map(tracks.map((t) => [t.id, t.releaseId]));
   const matchedSongs = new Set<string>();
   const missing = new Map<string, StatRow>(); // songKey → first row (for creating the track)
   for (const row of normalized.rows) {
@@ -96,27 +121,57 @@ export async function importStatsAction(request: ImportRequest): Promise<ImportR
   if (request.trackId) matchedSongs.add(request.trackId);
 
   const canCreate =
-    request.createMissing && tracks.length + missing.size <= TRACK_FORM_LIMITS.maxTracks;
-  const unmatchedNames = [...missing.values()].map(songLabel);
-  const keptRows = normalized.rows.filter(
-    (row) => request.trackId || canCreate || matchedSongs.has(songKey(row)),
-  );
+    targets.stats && request.createMissing && tracks.length + missing.size <= TRACK_FORM_LIMITS.maxTracks;
+  const unmatchedNames = targets.stats && !canCreate ? [...missing.values()].map(songLabel) : [];
+  const keptRows = targets.stats
+    ? normalized.rows.filter((row) => request.trackId || canCreate || matchedSongs.has(songKey(row)))
+    : [];
 
   if (keptRows.length > IMPORT_LIMITS.maxStatRows) {
     return { ok: false, error: IMPORT_COPY.tooManyRows(formatNumber(IMPORT_LIMITS.maxStatRows)) };
   }
+
+  // Earnings for Costs & Revenue: every row with revenue counts (matched to a song or not);
+  // a matched song links the entry to its release. Other currencies are converted.
+  const releaseFor = (row: StatRow) => {
+    const trackId = request.trackId ?? match(row);
+    return trackId ? (releaseOf.get(trackId) ?? null) : null;
+  };
+  const drafts = targets.ledger
+    ? royaltyDrafts(normalized.rows, preset.source, releaseFor, preset.currency ?? BASE_CURRENCY)
+    : [];
+  const today = new Date().toISOString().slice(0, 10);
+  const foreign = drafts.filter((d) => d.currency !== BASE_CURRENCY);
+  const rates = await getExchangeRates(
+    foreign.map((d) => ({ currency: d.currency, date: rateDateFor(d.month, today) })),
+    BASE_CURRENCY,
+  );
+  const ledger = drafts.flatMap((d) => {
+    const rate = d.currency === BASE_CURRENCY ? 1 : (rates.get(`${d.currency}|${rateDateFor(d.month, today)}`) ?? null);
+    return rate === null ? [] : [{ ...d, rate, baseAmount: round2(d.amount * rate) }];
+  });
 
   const summary: ImportSummary = {
     rowsRead: normalized.rowsRead,
     statRows: keptRows.length,
     matchedSongs: matchedSongs.size,
     createdSongs: canCreate ? missing.size : 0,
-    unmatched: canCreate ? [] : unmatchedNames.slice(0, IMPORT_LIMITS.maxUnmatchedShown),
-    unmatchedCount: canCreate ? 0 : unmatchedNames.length,
+    unmatched: unmatchedNames.slice(0, IMPORT_LIMITS.maxUnmatchedShown),
+    unmatchedCount: unmatchedNames.length,
     skipped: normalized.skipped,
+    ledgerEntries: ledger.length,
+    ledgerTotal: round2(ledger.reduce((s, l) => s + l.baseAmount, 0)),
+    ledgerNoRate: drafts.length - ledger.length,
     committed: false,
   };
-  if (!request.commit || keptRows.length === 0) return { ok: true, summary };
+  if (!request.commit || (keptRows.length === 0 && ledger.length === 0)) return { ok: true, summary };
+
+  if (ledger.length > 0) {
+    const existing = await prisma.transaction.count({ where: { bandId } });
+    if (existing + ledger.length > TRANSACTION_LIMITS.maxTransactions) {
+      return { ok: false, error: VALIDATION_COPY.tooManyTransactions };
+    }
+  }
 
   // Create missing tracks (no release) at the end of the loose-track list.
   const createdIds = new Map<string, string>();
@@ -160,6 +215,7 @@ export async function importStatsAction(request: ImportRequest): Promise<ImportR
       fileName: request.fileName.slice(0, TRACK_FORM_LIMITS.titleMaxLength),
       rowsRead: normalized.rowsRead,
       rowsImported: merged.size,
+      transactionsImported: ledger.length,
       createdById: access.user.id,
     },
   });
@@ -202,11 +258,58 @@ export async function importStatsAction(request: ImportRequest): Promise<ImportR
     );
   }
 
+  if (ledger.length > 0) {
+    const releaseIds = [...new Set(ledger.flatMap((l) => (l.releaseId ? [l.releaseId] : [])))];
+    const releases = await prisma.release.findMany({ where: { bandId, id: { in: releaseIds } }, select: { id: true, title: true } });
+    const releaseTitle = new Map(releases.map((r) => [r.id, r.title]));
+    const platformLabel = (id: string) => STAT_PLATFORMS.find((p) => p.id === id)?.label ?? id;
+
+    for (let i = 0; i < ledger.length; i += IMPORT_LIMITS.upsertBatchSize) {
+      const batch = ledger.slice(i, i + IMPORT_LIMITS.upsertBatchSize);
+      await prisma.$transaction(
+        batch.map((entry) => {
+          const values = {
+            amount: new Prisma.Decimal(entry.amount),
+            currency: entry.currency,
+            rate: new Prisma.Decimal(entry.rate),
+            baseAmount: new Prisma.Decimal(entry.baseAmount),
+            description: LEDGER_COPY.importedDescription(
+              STAT_SOURCES[preset.source].label,
+              platformLabel(entry.platform),
+              formatMonth(entry.month, 'long'),
+              entry.releaseId ? (releaseTitle.get(entry.releaseId) ?? null) : null,
+            ).slice(0, TRANSACTION_LIMITS.descriptionMaxLength),
+            importId: statImport.id,
+          };
+          return prisma.transaction.upsert({
+            where: { bandId_externalKey: { bandId, externalKey: entry.externalKey } },
+            create: {
+              bandId,
+              kind: 'revenue',
+              category: entry.category,
+              date: new Date(`${entry.month}-01T00:00:00Z`),
+              releaseId: entry.releaseId,
+              source: 'import',
+              externalKey: entry.externalKey,
+              createdById: access.user.id,
+              ...values,
+            },
+            update: values,
+          });
+        }),
+      );
+    }
+  }
+
   revalidatePath(MUSIC_TABS[0].href, 'layout');
+  revalidatePath(FINANCE_TABS[0].href, 'layout');
   return { ok: true, summary: { ...summary, statRows: merged.size, committed: true } };
 }
 
-/** Removes the numbers an import saved (rows a later import replaced belong to that one now). */
+/**
+ * Removes the numbers and revenue entries an import saved (rows a later import replaced
+ * belong to that one now).
+ */
 export async function undoImportAction(bandId: string, importId: string): Promise<ActionResult> {
   const access = await authorizeBand(bandId, 'member');
   if (!access) return { ok: false, error: VALIDATION_COPY.notAllowed };
@@ -214,8 +317,10 @@ export async function undoImportAction(bandId: string, importId: string): Promis
   if (!found) return { ok: true };
   await prisma.$transaction([
     prisma.trackStatSnapshot.deleteMany({ where: { bandId, importId } }),
+    prisma.transaction.deleteMany({ where: { bandId, importId } }),
     prisma.statImport.delete({ where: { id: importId } }),
   ]);
   revalidatePath(MUSIC_TABS[0].href, 'layout');
+  revalidatePath(FINANCE_TABS[0].href, 'layout');
   return { ok: true };
 }

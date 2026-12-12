@@ -38,7 +38,7 @@ Platforms are config ids (`STAT_PLATFORMS`: spotify, apple_music, youtube, amazo
 
 - A month's value = the sum of that month's rows (daily rows add up).
 - **Overlapping sources:** for each track × platform × month, only the highest-priority source that has the metric counts (`STAT_SOURCES` priorities: hand entry > Spotify for Artists > DistroKid = Bandcamp > generic CSV > Spotify sync). So a DistroKid report and a Spotify for Artists export of the same Spotify streams aren't added together, while DistroKid can still supply the revenue that Spotify for Artists lacks.
-- **Revenue** adds up only rows in `DEFAULT_CURRENCY` (USD); other currencies are named in a note. Phase 4 adds conversion.
+- **Revenue** adds up only rows in `DEFAULT_CURRENCY` (USD); other currencies are named in a note. Song stats stay unconverted; converted money totals live in Costs & Revenue (Phase 4).
 - Everything is pure and unit-tested; the server loads rows (`loadStatInputs`) and the pages/AI tools shape them.
 
 ## 4. CSV import
@@ -50,10 +50,11 @@ Flow (`ImportWizard.tsx` → `importStatsAction` in `src/server/music/import.ts`
 3. **Columns:** the preset's guesses are shown as selects the user can fix. If there's no platform/date/song column, the user picks one platform / month / song for every row. A 5-row preview shows the mapped columns.
 4. **Check:** the browser sends only the mapped columns (Vercel caps request bodies at 4.5 MB; `next.config.ts` allows 4.4 MB for server actions). The server parses again, normalizes (`src/lib/music/importer.ts`), matches songs to tracks (**ISRC first, then title** ignoring case, accents, punctuation, and "feat." credits), and reports: rows, numbers to save, songs matched, songs not in the catalog, skipped rows and why.
 5. **Import:** optionally creates missing songs as tracks without a release, then upserts rows in batches. Re-importing the same period from the same source replaces those numbers.
+6. **Save to** (Phase 4): "Song numbers in Music → Stats" and/or "Earnings as revenue in Costs & Revenue" (needs an earnings column). The ledger side is described in `Features/5 - Costs & Revenue (Ledger, Overview, Projections).md` §4.
 
 Notable parsing rules: numbers like `1,234`, `$3.84`, `3,84`, `(1.20)`; dates like `2026-03-14`, `2026-03`, `3/14/26 10:13pm` (US order), `March 2026`. Store names map to platforms and to streams vs. sales (`STORE_ALIASES`: iTunes → Apple Music **sales**, Bandcamp → sales, others → streams). Revenue in a second currency within one row group is skipped and counted.
 
-**Undo** (`undoImportAction`) deletes the import's rows unless a later import took them over.
+**Undo** (`undoImportAction`) deletes the import's rows (and, since Phase 4, its ledger entries) unless a later import took them over.
 
 The preset column names reflect the usual export headers as of late 2026, unverified against live exports. If a service renames a column, users can remap it in the wizard; add the new name to the preset.
 
@@ -108,9 +109,9 @@ The preset column names reflect the usual export headers as of late 2026, unveri
 - Not tested against a live database, Spotify, or Inngest.
 - No per-track page; no listeners/saves metrics; no artist-level CSV stats (Spotify for Artists audience timeline).
 - Album-level Bandcamp sales only count if the item name matches a track title (otherwise listed as unmatched).
-- One currency for totals until Phase 4.
+- Song stats total one currency (USD); the Costs & Revenue ledger converts.
 - The import upserts row by row in batched transactions (fine for typical reports; very large files take a while).
-- Revenue per release appears in Costs & Revenue in Phase 4.
+- Revenue per release is shown in Costs & Revenue → Overview (from ledger entries linked to releases).
 
 ## 10. Tests
 

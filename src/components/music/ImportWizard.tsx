@@ -16,6 +16,7 @@ import {
   type ImportFieldId,
   type StatPlatformId,
 } from '@config/music';
+import { BASE_CURRENCY, FINANCE_TABS } from '@config/finance';
 import { ICON_SIZE } from '@config/ui_config';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -24,13 +25,14 @@ import { SelectField } from '@/components/ui/SelectField';
 import { TextField } from '@/components/ui/TextField';
 import { ThreeDotLoader } from '@/components/ui/ThreeDotLoader';
 import { cn } from '@/lib/cn';
-import { formatBytes, formatNumber } from '@/lib/format';
+import { formatBytes, formatMoney, formatNumber } from '@/lib/format';
 import { keepColumns, parseCsv, toCsv, type CsvTable } from '@/lib/music/csv';
 import { detectMapping, getPreset, type ColumnMapping } from '@/lib/music/importer';
-import { importStatsAction, type ImportSummary } from '@/server/music/import';
+import { importStatsAction, type ImportSummary, type ImportTargets } from '@/server/music/import';
 import type { TrackOption } from '@/server/music/queries';
 
 const STATS_HREF = MUSIC_TABS.find((t) => t.id === 'stats')!.href;
+const LEDGER_HREF = FINANCE_TABS.find((t) => t.id === 'ledger')!.href;
 const NOT_MAPPED = '';
 
 type LoadedFile = { name: string; table: CsvTable };
@@ -45,9 +47,29 @@ function downloadTemplate() {
   URL.revokeObjectURL(url);
 }
 
-/** Pick a source and file, check the column mapping, preview the result, then import. */
-export function ImportWizard({ bandId, tracks }: { bandId: string; tracks: TrackOption[] }) {
-  const [presetId, setPresetId] = useState<string>(IMPORT_PRESETS[0]!.id);
+/**
+ * Pick a source and file, check the column mapping, preview the result, then import.
+ * Used on Music → Import (song numbers first) and Costs & Revenue → Import (earnings first):
+ * `defaultTargets` sets where the file goes, `presetIds` limits the sources offered.
+ */
+export function ImportWizard({
+  bandId,
+  tracks,
+  defaultTargets = { stats: true, ledger: false },
+  presetIds,
+  heading = IMPORT_COPY.heading,
+  description = IMPORT_COPY.description,
+}: {
+  bandId: string;
+  tracks: TrackOption[];
+  defaultTargets?: ImportTargets;
+  presetIds?: readonly string[];
+  heading?: string;
+  description?: string;
+}) {
+  const presets = presetIds ? IMPORT_PRESETS.filter((p) => presetIds.includes(p.id)) : IMPORT_PRESETS;
+  const [presetId, setPresetId] = useState<string>(presets[0]!.id);
+  const [targets, setTargets] = useState<ImportTargets>(defaultTargets);
   const [file, setFile] = useState<LoadedFile | null>(null);
   const [mapping, setMapping] = useState<ColumnMapping>({});
   const [platform, setPlatform] = useState<StatPlatformId>(FALLBACK_STAT_PLATFORM);
@@ -105,7 +127,10 @@ export function ImportWizard({ bandId, tracks }: { bandId: string; tracks: Track
   const needsMonth = !mapped('date');
   const needsTrack = !mapped('title') && !mapped('isrc');
   const usedHeaders = IMPORT_FIELDS.flatMap((f) => (mapping[f.id] ? [mapping[f.id]!] : []));
-  const ready = file && (!needsMonth || month) && (!needsTrack || trackId);
+  // Earnings can only go to the ledger when the file has an earnings column.
+  const effectiveTargets: ImportTargets = { stats: targets.stats, ledger: targets.ledger && mapped('revenue') };
+  const hasTarget = effectiveTargets.stats || effectiveTargets.ledger;
+  const ready = file && hasTarget && (!needsMonth || month) && (!needsTrack || trackId);
 
   function run(commit: boolean) {
     if (!file) return;
@@ -120,7 +145,8 @@ export function ImportWizard({ bandId, tracks }: { bandId: string; tracks: Track
         platform: needsPlatform ? platform : undefined,
         month: needsMonth ? month : undefined,
         trackId: needsTrack ? trackId : undefined,
-        createMissing,
+        createMissing: effectiveTargets.stats && createMissing,
+        targets: effectiveTargets,
         commit,
       });
       if (result.ok) setSummary(result.summary);
@@ -144,12 +170,19 @@ export function ImportWizard({ bandId, tracks }: { bandId: string; tracks: Track
           <CheckCircle2 size={ICON_SIZE.nav} className="text-green" />
           {IMPORT_COPY.doneHeading}
         </h2>
-        <p className="text-sm text-fg-muted">{IMPORT_COPY.done(summary.statRows)}</p>
+        <p className="text-sm text-fg-muted">{IMPORT_COPY.done(summary.statRows, summary.ledgerEntries)}</p>
         <SummaryList summary={summary} />
         <div className="flex flex-wrap gap-3">
-          <Link href={STATS_HREF} className={buttonClasses()}>
-            {IMPORT_COPY.viewStats}
-          </Link>
+          {summary.statRows > 0 && (
+            <Link href={STATS_HREF} className={buttonClasses()}>
+              {IMPORT_COPY.viewStats}
+            </Link>
+          )}
+          {summary.ledgerEntries > 0 && (
+            <Link href={LEDGER_HREF} className={buttonClasses(summary.statRows > 0 ? 'secondary' : 'primary')}>
+              {IMPORT_COPY.viewLedger}
+            </Link>
+          )}
           <Button variant="secondary" onClick={startOver}>
             {IMPORT_COPY.startOver}
           </Button>
@@ -168,15 +201,15 @@ export function ImportWizard({ bandId, tracks }: { bandId: string; tracks: Track
   return (
     <Card className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold italic tracking-tight">{IMPORT_COPY.heading}</h2>
-        <p className="max-w-3xl text-sm text-fg-muted">{IMPORT_COPY.description}</p>
+        <h2 className="text-lg font-semibold italic tracking-tight">{heading}</h2>
+        <p className="max-w-3xl text-sm text-fg-muted">{description}</p>
       </div>
 
       {/* 1. Source */}
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-3 text-sm font-medium">{IMPORT_COPY.sourceLabel}</legend>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {IMPORT_PRESETS.map((p) => (
+          {presets.map((p) => (
             <label
               key={p.id}
               className={cn(
@@ -287,7 +320,25 @@ export function ImportWizard({ bandId, tracks }: { bandId: string; tracks: Track
               )}
             </div>
 
-            {!needsTrack && (
+            <fieldset className="flex flex-col gap-3">
+              <legend className="mb-2 text-sm font-medium">{IMPORT_COPY.targetsLabel}</legend>
+              <Checkbox
+                checked={targets.stats}
+                onChange={(checked) => changed(setTargets)({ ...targets, stats: checked })}
+                label={IMPORT_COPY.targetStats}
+                hint={IMPORT_COPY.targetStatsHint}
+              />
+              <Checkbox
+                checked={effectiveTargets.ledger}
+                disabled={!mapped('revenue')}
+                onChange={(checked) => changed(setTargets)({ ...targets, ledger: checked })}
+                label={IMPORT_COPY.targetLedger}
+                hint={mapped('revenue') ? IMPORT_COPY.targetLedgerHint : IMPORT_COPY.targetLedgerNeedsRevenue}
+              />
+              {!hasTarget && <p className="text-xs text-danger">{IMPORT_COPY.noTarget}</p>}
+            </fieldset>
+
+            {!needsTrack && targets.stats && (
               <label className="flex items-start gap-3 text-sm">
                 <input
                   type="checkbox"
@@ -336,14 +387,16 @@ export function ImportWizard({ bandId, tracks }: { bandId: string; tracks: Track
             <section className="flex flex-col gap-3 rounded-control border border-line p-4">
               <h3 className="font-semibold">{IMPORT_COPY.resultHeading}</h3>
               <SummaryList summary={summary} />
-              {summary.statRows === 0 && <Notice tone="info">{IMPORT_COPY.nothingToImport}</Notice>}
+              {summary.statRows === 0 && summary.ledgerEntries === 0 && (
+                <Notice tone="info">{IMPORT_COPY.nothingToImport}</Notice>
+              )}
             </section>
           )}
 
           <div className="flex flex-wrap gap-3">
-            {summary && summary.statRows > 0 ? (
+            {summary && summary.statRows + summary.ledgerEntries > 0 ? (
               <Button onClick={() => run(true)} disabled={pending}>
-                {pending ? <ThreeDotLoader className="text-on-purple" label={IMPORT_COPY.importing} /> : IMPORT_COPY.import(summary.statRows)}
+                {pending ? <ThreeDotLoader className="text-on-purple" label={IMPORT_COPY.importing} /> : IMPORT_COPY.import}
               </Button>
             ) : (
               <Button onClick={() => run(false)} disabled={pending || !ready}>
@@ -357,17 +410,50 @@ export function ImportWizard({ bandId, tracks }: { bandId: string; tracks: Track
   );
 }
 
+function Checkbox({
+  checked,
+  disabled,
+  onChange,
+  label,
+  hint,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+  hint: string;
+}) {
+  return (
+    <label className={cn('flex items-start gap-3 text-sm', disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer')}>
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5 size-4 accent-(--bms-purple)"
+      />
+      <span>
+        <span className="font-medium">{label}</span>
+        <span className="block text-xs text-fg-muted">{hint}</span>
+      </span>
+    </label>
+  );
+}
+
 function SummaryList({ summary }: { summary: ImportSummary }) {
   const skipped = Object.entries(summary.skipped).filter(([, n]) => n);
   const skippedTotal = skipped.reduce((s, [, n]) => s + (n ?? 0), 0);
-  const rows: [string, number][] = [
-    [IMPORT_COPY.summary.rowsRead, summary.rowsRead],
-    [IMPORT_COPY.summary.statRows, summary.statRows],
-    [IMPORT_COPY.summary.matched, summary.matchedSongs],
-  ];
-  if (summary.createdSongs) rows.push([IMPORT_COPY.summary.created, summary.createdSongs]);
-  if (summary.unmatchedCount) rows.push([IMPORT_COPY.summary.unmatched, summary.unmatchedCount]);
-  if (skippedTotal) rows.push([IMPORT_COPY.summary.skipped, skippedTotal]);
+  const rows: [string, string][] = [[IMPORT_COPY.summary.rowsRead, formatNumber(summary.rowsRead)]];
+  if (summary.statRows) rows.push([IMPORT_COPY.summary.statRows, formatNumber(summary.statRows)]);
+  rows.push([IMPORT_COPY.summary.matched, formatNumber(summary.matchedSongs)]);
+  if (summary.createdSongs) rows.push([IMPORT_COPY.summary.created, formatNumber(summary.createdSongs)]);
+  if (summary.unmatchedCount) rows.push([IMPORT_COPY.summary.unmatched, formatNumber(summary.unmatchedCount)]);
+  if (skippedTotal) rows.push([IMPORT_COPY.summary.skipped, formatNumber(skippedTotal)]);
+  if (summary.ledgerEntries) {
+    rows.push([IMPORT_COPY.summary.ledgerEntries, formatNumber(summary.ledgerEntries)]);
+    rows.push([IMPORT_COPY.summary.ledgerTotal, formatMoney(summary.ledgerTotal, BASE_CURRENCY)]);
+  }
+  if (summary.ledgerNoRate) rows.push([IMPORT_COPY.summary.ledgerNoRate, formatNumber(summary.ledgerNoRate)]);
 
   return (
     <div className="flex flex-col gap-3 text-sm">
@@ -375,7 +461,7 @@ function SummaryList({ summary }: { summary: ImportSummary }) {
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-fg-muted">{label}</dt>
-            <dd className="font-medium tabular-nums">{formatNumber(value)}</dd>
+            <dd className="font-medium tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>

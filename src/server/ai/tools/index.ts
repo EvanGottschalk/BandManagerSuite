@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { TOOL_RESULT_TEXT } from '@config/ai_prompts';
 import type { StoredToolResult } from '@/lib/ai/chat';
 import { getProfileGapsTool, linkToPageTool, listMediaTool, saveManagerNoteTool } from './band';
+import { addTransactionTool, getFinancialSummaryTool, runProjectionTool } from './finance';
 import { compareTracksTool, getTrackStatsTool, listCatalogTool } from './music';
 import type { ChatTool, ToolContext } from './types';
 
@@ -15,6 +16,9 @@ export const TOOL_REGISTRY: readonly ChatTool[] = [
   listCatalogTool,
   getTrackStatsTool,
   compareTracksTool,
+  getFinancialSummaryTool,
+  runProjectionTool,
+  addTransactionTool,
 ] as ChatTool[];
 
 export type ToolName =
@@ -24,7 +28,10 @@ export type ToolName =
   | 'link_to_page'
   | 'list_catalog'
   | 'get_track_stats'
-  | 'compare_tracks';
+  | 'compare_tracks'
+  | 'get_financial_summary'
+  | 'run_projection'
+  | 'add_transaction';
 
 export function getTool(name: string): ChatTool | undefined {
   return TOOL_REGISTRY.find((t) => t.name === name);

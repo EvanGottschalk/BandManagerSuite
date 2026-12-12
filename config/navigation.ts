@@ -135,7 +135,7 @@ export const MOBILE_MORE_TAB = {
 
 // Highest roadmap phase that has shipped. Sections with a later `plannedPhase` show a placeholder,
 // and the AI treats them as "coming soon" (it has no data from them yet).
-export const BUILT_THROUGH_PHASE = 3;
+export const BUILT_THROUGH_PHASE = 4;
 
 // Joins a section and a sub-page in labels, e.g. "Band Profile › Media".
 export const PAGE_LABEL_SEPARATOR = ' › ';

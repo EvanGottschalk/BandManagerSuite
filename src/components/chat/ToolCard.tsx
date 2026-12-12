@@ -1,14 +1,19 @@
 'use client';
 
-import { ArrowRight, Check, NotebookPen, Search, X } from 'lucide-react';
+import { ArrowRight, Check, NotebookPen, ReceiptText, Search, X } from 'lucide-react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { MANAGER_NOTE_KINDS } from '@config/ai';
-import { CHAT_COPY, NOTES_COPY, TOOL_CARD_COPY } from '@config/copy';
+import { CHAT_COPY, LEDGER_COPY, NOTES_COPY, TOOL_CARD_COPY } from '@config/copy';
+import { BASE_CURRENCY, TRANSACTION_KINDS } from '@config/finance';
 import { ICON_SIZE } from '@config/ui_config';
+import type { TransactionKind } from '@/generated/prisma/enums';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { ThreeDotLoader } from '@/components/ui/ThreeDotLoader';
 import type { ChatPart } from '@/lib/ai/chat';
 import { cn } from '@/lib/cn';
+import { categoryLabel } from '@/lib/finance/summary';
+import { formatDay, formatMoney } from '@/lib/format';
 
 type ToolPart = Extract<ChatPart, { type: 'tool' }>;
 
@@ -31,6 +36,7 @@ export function ToolCard({
 }) {
   if (part.name === 'link_to_page') return <PageLinkCard part={part} />;
   if (part.name === 'save_manager_note') return <NoteCard part={part} decision={decision} onDecide={onDecide} />;
+  if (part.name === 'add_transaction') return <TransactionCard part={part} decision={decision} onDecide={onDecide} />;
   return <LookupChip part={part} />;
 }
 
@@ -61,20 +67,78 @@ function LookupChip({ part }: { part: ToolPart }) {
   );
 }
 
-function NoteCard({
-  part,
-  decision,
-  onDecide,
-}: {
-  part: ToolPart;
-  decision?: boolean;
-  onDecide?: (approve: boolean) => void;
-}) {
+type DecisionProps = { part: ToolPart; decision?: boolean; onDecide?: (approve: boolean) => void };
+
+function NoteCard({ part, decision, onDecide }: DecisionProps) {
   const input = isRecord(part.input) ? part.input : {};
   const kind = isNoteKind(input.kind) ? input.kind : null;
   const text = typeof input.text === 'string' ? input.text : '';
-  const done = part.status === 'ok';
 
+  return (
+    <ActionCard
+      part={part}
+      decision={decision}
+      onDecide={onDecide}
+      icon={<NotebookPen size={ICON_SIZE.button} className="text-purple" />}
+      title={TOOL_CARD_COPY.save_manager_note}
+      badge={kind ? NOTES_COPY.kinds[kind] : null}
+    >
+      <p className="text-sm">{text}</p>
+    </ActionCard>
+  );
+}
+
+const isKind = (v: unknown): v is TransactionKind => TRANSACTION_KINDS.some((k) => k.id === v);
+
+/** A ledger entry the AI wants to add: kind, amount, category, date, description. */
+function TransactionCard({ part, decision, onDecide }: DecisionProps) {
+  const input = isRecord(part.input) ? part.input : {};
+  const kind = isKind(input.kind) ? input.kind : null;
+  const amount = typeof input.amount === 'number' ? input.amount : null;
+  const currency = typeof input.currency === 'string' ? input.currency : BASE_CURRENCY;
+  const category = kind && typeof input.category === 'string' ? categoryLabel(kind, input.category) : null;
+  const text = (key: string) => (typeof input[key] === 'string' ? (input[key] as string) : null);
+  const date = text('date');
+
+  return (
+    <ActionCard
+      part={part}
+      decision={decision}
+      onDecide={onDecide}
+      icon={<ReceiptText size={ICON_SIZE.button} className="text-purple" />}
+      title={TOOL_CARD_COPY.add_transaction}
+      badge={kind ? TRANSACTION_KINDS.find((k) => k.id === kind)!.label : null}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="text-sm font-medium">{text('description')}</p>
+        {amount !== null && kind && (
+          <p className={cn('font-semibold tabular-nums', kind === 'revenue' && 'text-green')}>
+            {LEDGER_COPY.signedAmount(kind, formatMoney(amount, currency))}
+          </p>
+        )}
+      </div>
+      <p className="text-xs text-fg-muted">
+        {[date && DAY_TEXT.test(date) ? formatDay(new Date(`${date}T00:00:00Z`)) : null, category, text('payee'), text('release')]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+    </ActionCard>
+  );
+}
+
+const DAY_TEXT = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Shared frame for write actions the user confirms or declines. */
+function ActionCard({
+  part,
+  decision,
+  onDecide,
+  icon,
+  title,
+  badge,
+  children,
+}: DecisionProps & { icon: ReactNode; title: string; badge: string | null; children: ReactNode }) {
+  const done = part.status === 'ok';
   return (
     <div
       className={cn(
@@ -83,15 +147,11 @@ function NoteCard({
       )}
     >
       <div className="flex items-center gap-2 text-sm font-semibold">
-        <NotebookPen size={ICON_SIZE.button} className="text-purple" />
-        <span>{TOOL_CARD_COPY.save_manager_note}</span>
-        {kind && (
-          <span className="rounded-full border border-line-strong px-2 py-0.5 text-xs font-medium">
-            {NOTES_COPY.kinds[kind]}
-          </span>
-        )}
+        {icon}
+        <span>{title}</span>
+        {badge && <span className="rounded-full border border-line-strong px-2 py-0.5 text-xs font-medium">{badge}</span>}
       </div>
-      <p className="text-sm">{text}</p>
+      {children}
 
       {part.status === 'pending' && onDecide && decision === undefined ? (
         <div className="flex flex-wrap gap-2">

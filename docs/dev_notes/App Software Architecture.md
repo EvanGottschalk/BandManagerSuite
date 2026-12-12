@@ -1,6 +1,6 @@
 # App Software Architecture
 
-> **Status:** Phase 0 (foundation), Phase 1 (Band Profile), Phase 2 (AI core + Band Manager), and Phase 3 (Music Manager) are built. ✅ marks what exists, and anything unmarked is still the target design from `Plans/1 - Initial Development Plan.md`. Per-feature technical detail lives in `docs/dev_notes/Features/`.
+> **Status:** Phase 0 (foundation), Phase 1 (Band Profile), Phase 2 (AI core + Band Manager), Phase 3 (Music Manager), and Phase 4 (Costs & Revenue) are built. ✅ marks what exists, and anything unmarked is still the target design from `Plans/1 - Initial Development Plan.md`. Per-feature technical detail lives in `docs/dev_notes/Features/`.
 
 ## 1. High-Level Overview
 
@@ -15,7 +15,7 @@
 │  ├─ src/auth.ts                Auth.js config ✅                                                        │
 │  ├─ src/server/auth/*          session helpers, band access guard, sign-in actions ✅                   │
 │  ├─ src/server/<domain>/*      business logic per section (bands ✅, theme ✅, profile ✅, music ✅,      │
-│  │                             gigs, finance, outreach, social)                                        │
+│  │                             finance ✅, gigs, outreach, social)                                     │
 │  ├─ src/server/ai/*            Claude client, personas, context builder, tool registry, budgeting ✅    │
 │  ├─ src/server/integrations/*  platform connectors (spotify ✅, youtube, meta, tiktok, gmail)           │
 │  ├─ src/server/jobs/*          Inngest functions (Spotify sync ✅, post publishing, follow-ups)         │
@@ -67,7 +67,7 @@ Known audit warning: `npm audit` reports a high-severity ReDoS in `effect`, pull
   ai_prompts.ts             Prompt text: bio writer, Band Manager persona, starter prompts, tool descriptions ✅
   music.ts                  Music tabs, release types, stat platforms/sources/metrics/ranges, CSV import presets ✅
   integrations.ts           Spotify API endpoints and limits, Inngest app id, job events and schedules ✅
-  finance.ts                (Phase 4) Transaction categories, projection defaults
+  finance.ts                Finance tabs, transaction categories, currencies, exchange-rate API, ledger limits, Projections inputs/defaults ✅
   gigs.ts                   (Phase 5) Gig statuses, deal types, billing types
   EXAMPLE - *.ts            Reference files from another project (excluded from TS/lint)
 /src
@@ -77,9 +77,9 @@ Known audit warning: `npm audit` reports a high-severity ReDoS in `effect`, pull
     api/storage/local/      Dev-only file server for the local storage driver ✅
     api/ai/chat/            Streaming chat endpoint (NDJSON) ✅
     api/inngest/            Inngest serve endpoint (background jobs) ✅
-  /components               ui/, brand/, shell/, sections/, onboarding/, profile/, media/, chat/, manager/, music/ ✅ (no literals, enforced by lint)
-  /server                   Server-only code: auth/, bands/, theme/, db/, profile/, members/, media/, storage/, ai/, notes/, music/, integrations/, jobs/ ✅
-  /lib                      Shared pure helpers: theme/css, slug, genres, navigation, metadata, cn, format, media, profile/, ai/, music/, client/dom ✅
+  /components               ui/, brand/, shell/, sections/, onboarding/, profile/, media/, chat/, manager/, music/, finance/ ✅ (no literals, enforced by lint)
+  /server                   Server-only code: auth/, bands/, theme/, db/, profile/, members/, media/, storage/, ai/, notes/, music/, finance/, integrations/, jobs/ ✅
+  /lib                      Shared pure helpers: theme/css, slug, genres, navigation, metadata, cn, format, media, profile/, ai/, music/, finance/, client/ (dom, useQueryParams) ✅
   /generated/prisma         Generated Prisma client (gitignored, created by `npm install`)
   auth.ts                   Auth.js entry point ✅
 /prisma                     schema.prisma, seed.ts ✅ (migrations/ is created when you first run db:migrate)
@@ -121,7 +121,9 @@ Known audit warning: `npm audit` reports a high-severity ReDoS in `effect`, pull
 - Streaming goes through a route handler (`src/app/api/ai/chat/route.ts`), not a server action, as newline-delimited JSON. The client (`src/components/chat/useChatStream.ts`) reads it with `fetch` and refreshes the page when the turn ends.
 - **Caching:** the static persona prompt has its own cache breakpoint, and the conversation tail uses automatic caching (top-level `cache_control`).
 - **Thinking blocks are not stored.** The band context in the system prompt changes between turns, which would invalidate replayed thinking blocks, so stored history keeps only text, tool calls, and tool results.
-- Phase 3 added the `catalog` context slice and three read tools (`list_catalog`, `get_track_stats`, `compare_tracks`, in `tools/music.ts`). Later phases add slices (gigs, finance, outreach, social) and tools as their sections ship.
+- Phase 3 added the `catalog` context slice and three read tools (`list_catalog`, `get_track_stats`, `compare_tracks`, in `tools/music.ts`).
+- Phase 4 added the `finance` context slice (12-month totals, biggest costs, saved scenarios, category ids) and `tools/finance.ts`: `get_financial_summary` and `run_projection` (read) and `add_transaction` (write, confirmation card). Later phases add slices (gigs, outreach, social) and tools as their sections ship.
+- `/manager?prompt=...` pre-fills the message box of a new chat (used by Projections → "Ask the Band Manager"). The user still sends it.
 
 ### 4.4 File Storage (`src/server/storage`) ✅
 - A `StorageDriver` interface: `createUploadTarget`, `getDownloadUrl`, `head`, `delete`. `getStorage()` picks the driver from `STORAGE_DRIVER`.
@@ -149,6 +151,7 @@ The canonical source is `prisma/schema.prisma`.
 - **Phase 1:** extends `BandProfile` (tagline, contact email, EPK flag) and adds `BandMember` (the lineup) and `MediaAsset` (media library metadata).
 - **Phase 2:** adds `ChatThread` (per band and chat section), `ChatMessage` (Anthropic content blocks as JSON), `ManagerNote` (the Band Manager's memory), and `AiUsage` (tokens per request, for the budget).
 - **Phase 3:** adds `Release` (artwork from the media library or a Spotify image URL), `Track` (release optional), `TrackStatSnapshot` (per track, platform, day or month, and source; unique on all four plus track), `StatImport` (one CSV upload, for undo), `PlatformConnection` (the Spotify link), and `PlatformStatSnapshot` (artist-level followers/popularity per day).
+- **Phase 4:** adds `Transaction` (expense or revenue; amount + currency, the exchange rate used, and `baseAmount` in the base currency; optional release; source manual/import/ai; `externalKey` so re-imported report entries replace themselves) and `Projection` (a saved scenario: name + assumptions JSON). `StatImport` gains `transactionsImported`, and Undo removes an import's ledger entries too.
 
 The full target is in Plan §5.
 
@@ -172,7 +175,7 @@ npm run dev                 # http://localhost:18000
 - Every localhost process is stopped after testing.
 
 ## 6. Environment Variables
-See `.env.example`. Current: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET`, `AUTH_RESEND_KEY`, `AUTH_DEV_LOGIN` (Phase 0); `ANTHROPIC_API_KEY`, `STORAGE_DRIVER`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (Phase 1). Phase 2 added none. Phase 3: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `INNGEST_DEV` (local), `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` (production).
+See `.env.example`. Current: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET`, `AUTH_RESEND_KEY`, `AUTH_DEV_LOGIN` (Phase 0); `ANTHROPIC_API_KEY`, `STORAGE_DRIVER`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (Phase 1). Phase 2 added none. Phase 3: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `INNGEST_DEV` (local), `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` (production). Phase 4 added none (exchange rates come from Frankfurter, which needs no key; only currency codes and a date are sent).
 Later phases add: `TOKEN_ENCRYPTION_KEY`, `GOOGLE_YOUTUBE_*`, `META_APP_ID/SECRET`, `TIKTOK_CLIENT_KEY/SECRET`, `RESEND_API_KEY`.
 
 `next.config.ts` raises the server-action body limit to 4.4 MB for the CSV import (the browser sends only the columns in use; Vercel caps request bodies at 4.5 MB).

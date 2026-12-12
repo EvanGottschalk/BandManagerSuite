@@ -20,7 +20,7 @@ The band's core information: bio, members, genres, location, influences, goals, 
 ### Band Manager
 A chat with an AI that acts like an experienced professional band manager. It knows the band's profile, catalog, streaming and social stats, finances, and outreach progress. It can answer questions ("Is it time to hire a publicist?"), build plans ("90-day plan for our next single"), and take actions: draft outreach, generate posts, log expenses, run projections. Every action needs the user's confirmation. It also keeps running notes on the band's goals and decisions.
 
-*Built so far (Phase 2):* conversations saved per band, streaming answers, and manager notes (the AI offers to save goals, decisions, and commitments, and the band can edit them). Today it knows the profile, lineup, media library, music catalog and stats, and notes; it can check profile gaps, look up and compare track numbers, and link to app pages. Each later section adds its data and actions as it ships. AI use is capped by a monthly allowance per band.
+*Built so far (Phase 2):* conversations saved per band, streaming answers, and manager notes (the AI offers to save goals, decisions, and commitments, and the band can edit them). Today it knows the profile, lineup, media library, music catalog and stats, money (ledger), and notes; it can check profile gaps, look up and compare track numbers, summarize finances, run "what if" projections, log expenses and revenue, and link to app pages. Each later section adds its data and actions as it ships. AI use is capped by a monthly allowance per band.
 
 ### Music Manager
 The band's catalog of releases and tracks, with performance stats per song: streams, sales, and revenue imported from Spotify for Artists, DistroKid, Bandcamp, and similar reports (or typed in by hand). Users can compare songs and see which ones are growing.
@@ -38,6 +38,8 @@ Tools for growing the band on social media. The batch generator creates many pla
 
 ### Costs & Revenue
 A ledger of expenses and income with categories, plus dashboards showing spend vs. earnings over time, by category, by release, and by gig. Gig income and expenses come in automatically from the Gigs section. The **Projections** tool lets users model scenarios (fan growth rate, streams per fan, payout rates, merch and ticket sales, ad spend) to estimate future revenue and break-even, and compare scenarios side by side.
+
+*Built so far (Phase 4):* a ledger of expenses and revenue with categories, optional links to releases, search and filters, and automatic conversion of other currencies (at the reference rate on the entry's date, or your own rate). Importing a DistroKid or Bandcamp report turns its earnings into revenue entries, one per month, store, and release, and can be undone. The Overview shows monthly revenue vs. expenses, a running total, where money comes from and goes, and revenue by release (revenue by gig arrives with Gigs). Projections has sliders for listener growth, ads, streams and payouts, gigs, merch, and costs; it shows the break-even month and running total live, saves scenarios, compares up to four, can start from the band's own recent numbers, and can hand a scenario to the Band Manager. The Band Manager can read the money summary, run projections, and log entries (after you confirm).
 
 ### Settings
 Account, bands and membership (invite members, assign roles), light/dark appearance, connected platforms, AI preferences (tone, budget), notifications, and data export.

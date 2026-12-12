@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** Phases 0–3 built (2026-12-08 to 2026-12-10). None has been tested against a live database yet (see the open items under each phase). Phase 4 is next.
+**Status:** Phases 0–4 built (2026-12-08 to 2026-12-10). None has been tested against a live database yet (see the open items under each phase). Phase 5 is next.
 **Created:** 2026-12-07 · **Updated:** 2026-12-10
 **Source:** `docs/dev_notes/App Initial Description.md`
 
@@ -221,7 +221,18 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - Track and release stats views: streams over time, by platform, and a comparison between tracks.
 - Band Manager tools: `get_track_stats`, `compare_tracks`.
 
-### Phase 4: Costs & Revenue
+### Phase 4: Costs & Revenue ✅ (built 2026-12-10)
+
+> **Where the build differs from this plan** (see `Features/5 - Costs & Revenue (Ledger, Overview, Projections).md`):
+> - Tabs: Overview (`/finance`), Ledger, Projections, Import. Transaction kinds are `expense` and `revenue`.
+> - **Currencies:** every entry keeps its own amount and currency plus a `baseAmount` in the base currency (USD, `DEFAULT_CURRENCY`). Other currencies are converted at the Frankfurter reference rate for the entry's date (or a rate the user types). There's no per-band base currency yet (Phase 8 Settings).
+> - **Royalty import reuses the Music import wizard.** One upload can save song numbers to Stats and/or earnings to the Ledger. Earnings become one revenue entry per month, store, release, and currency, keyed so re-importing replaces them; Undo removes them.
+> - **Projections model:** listeners grow by organic % plus ad spend ÷ ad cost per listener; streaming = listeners × streams per listener × payout; gigs × capacity × sell-through give ticket (your share) and merch revenue; costs = ads + per-gig costs + merch cost + fixed + one-time (month 1). "Use my numbers" fills fixed costs, ad spend, listeners, and payout from the last 6 full months. "Stream-to-fan conversion" became "streams per listener". "Gigs per month" defaults come from Gigs in Phase 5.
+> - "Ask the Band Manager about this" opens a new chat with the scenario pre-filled (`/manager?prompt=`); the user sends it.
+> - Revenue by gig is a placeholder until Phase 5.
+> - Not built: a general bank-statement CSV import (only royalty/sales reports), recurring entries, receipts/attachments, CSV export (Phase 8 data export), budgets.
+> - **Open item:** not tested against a live database, the exchange-rate service from the server, or the Anthropic API. Typecheck, lint, 120 unit tests, production build, and a route smoke test pass.
+
 - Transaction ledger: add, edit, filter, and categorize. Categories are set in `config/finance.ts`, such as recording, mixing/mastering, merch, ads, travel, gear; and streaming, sales, merch, gigs, licensing.
 - Dashboards: monthly spend vs. earnings, by category, net over time, revenue per release, and revenue per gig (filled in once Phase 5 ships).
 - **Projections tool.** Scenario builder with sliders and inputs for fan acquisition rate, stream-to-fan conversion, per-stream payout, merch attach rate, gigs per month, ticket price and sell-through, and ad spend. Shows projected revenue, costs, and break-even month, and saves and compares scenarios side by side. Defaults are set in config.
@@ -290,4 +301,5 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - ✅ `Features/2 - Band Profile (Details, Lineup, Media, EPK, AI Bio).md` (Phase 1)
 - ✅ `Features/3 - Band Manager (AI Chat, Tools, Manager Notes).md` (Phase 2)
 - ✅ `Features/4 - Music Manager (Catalog, Stats, CSV Import, Spotify).md` (Phase 3)
+- ✅ `Features/5 - Costs & Revenue (Ledger, Overview, Projections).md` (Phase 4)
 - ⏳ More `Features/*.md` files as each feature is built

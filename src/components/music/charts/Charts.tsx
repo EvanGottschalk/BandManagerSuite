@@ -7,6 +7,7 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -118,22 +119,28 @@ const axisProps = {
   axisLine: { stroke: GRID },
 } as const;
 
-/** Monthly bars, stacked by series (e.g. platforms). One series needs no legend. */
+/**
+ * Monthly bars, stacked by series (e.g. platforms), or side by side with `stacked={false}`
+ * (e.g. revenue next to expenses, which don't add up). One series needs no legend.
+ */
 export function StackedMonthlyBars({
   data,
   series,
   format,
   height = STATS_CHART.heightPx,
+  stacked = true,
 }: {
   data: MonthRow[];
   series: readonly Series[];
   format: ValueFormat;
   height?: number;
+  stacked?: boolean;
 }) {
   const last = series.length - 1;
+  const topRadius: [number, number, number, number] = [BAR_RADIUS_PX, BAR_RADIUS_PX, 0, 0];
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
+      <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barGap={stacked ? undefined : SEGMENT_GAP_PX}>
         <CartesianGrid vertical={false} stroke={GRID} />
         <XAxis dataKey="month" tickFormatter={(m: string) => formatMonth(m)} {...axisProps} minTickGap={12} />
         <YAxis
@@ -145,18 +152,18 @@ export function StackedMonthlyBars({
         />
         <Tooltip
           cursor={{ fill: HOVER_FILL }}
-          content={(props) => <ChartTooltip {...tooltipState(props)} series={series} format={format} showTotal />}
+          content={(props) => <ChartTooltip {...tooltipState(props)} series={series} format={format} showTotal={stacked} />}
         />
         {series.map((s, index) => (
           <Bar
             key={s.key}
             dataKey={s.key}
             name={s.label}
-            stackId="stack"
+            stackId={stacked ? 'stack' : undefined}
             fill={seriesColor(s.slot)}
             stroke={SURFACE}
-            strokeWidth={series.length > 1 ? SEGMENT_GAP_PX : 0}
-            radius={index === last ? [BAR_RADIUS_PX, BAR_RADIUS_PX, 0, 0] : 0}
+            strokeWidth={stacked && series.length > 1 ? SEGMENT_GAP_PX : 0}
+            radius={!stacked || index === last ? topRadius : 0}
             isAnimationActive={false}
           />
         ))}
@@ -165,17 +172,19 @@ export function StackedMonthlyBars({
   );
 }
 
-/** One line per series over months (track comparison). */
+/** One line per series over months (track comparison, running totals). `zeroLine` marks 0. */
 export function MonthlyLines({
   data,
   series,
   format,
   height = STATS_CHART.heightPx,
+  zeroLine = false,
 }: {
   data: MonthRow[];
   series: readonly Series[];
   format: ValueFormat;
   height?: number;
+  zeroLine?: boolean;
 }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
@@ -193,6 +202,7 @@ export function MonthlyLines({
           cursor={{ stroke: INK_SUBTLE, strokeDasharray: '3 3' }}
           content={(props) => <ChartTooltip {...tooltipState(props)} series={series} format={format} showTotal={false} />}
         />
+        {zeroLine && <ReferenceLine y={0} stroke={INK_SUBTLE} strokeDasharray="4 4" />}
         {series.map((s) => (
           <Line
             key={s.key}

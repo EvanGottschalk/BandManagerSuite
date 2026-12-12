@@ -34,6 +34,8 @@ model User {
   managerNotes    ManagerNote[]
   aiUsage         AiUsage[]
   statImports     StatImport[]
+  transactions    Transaction[]
+  projections     Projection[]
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 }
@@ -106,6 +108,8 @@ model Band {
   statImports   StatImport[]
   connections   PlatformConnection[]
   platformStats PlatformStatSnapshot[]
+  transactions  Transaction[]
+  projections   Projection[]
   activeFor     User[]                 @relation("ActiveBand")
   createdAt     DateTime               @default(now())
   updatedAt     DateTime               @updatedAt
@@ -297,24 +301,25 @@ enum ReleaseType {
 }
 
 model Release {
-  id             String      @id @default(cuid())
+  id             String        @id @default(cuid())
   bandId         String
-  band           Band        @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  band           Band          @relation(fields: [bandId], references: [id], onDelete: Cascade)
   title          String
-  type           ReleaseType @default(single)
-  releaseDate    DateTime?   @db.Date
+  type           ReleaseType   @default(single)
+  releaseDate    DateTime?     @db.Date
   upc            String?
   label          String?
   notes          String?
   // Artwork: a file from the media library, or (for releases synced from Spotify) an external image URL.
   artworkAssetId String?
-  artworkAsset   MediaAsset? @relation(fields: [artworkAssetId], references: [id], onDelete: SetNull)
+  artworkAsset   MediaAsset?   @relation(fields: [artworkAssetId], references: [id], onDelete: SetNull)
   artworkUrl     String?
   spotifyId      String?
   spotifyUrl     String?
   tracks         Track[]
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  transactions   Transaction[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   @@unique([bandId, spotifyId])
   @@index([bandId, releaseDate])
@@ -385,17 +390,20 @@ model TrackStatSnapshot {
 
 // One CSV upload. Deleting it removes the rows it wrote (unless a later import replaced them).
 model StatImport {
-  id           String              @id @default(cuid())
-  bandId       String
-  band         Band                @relation(fields: [bandId], references: [id], onDelete: Cascade)
-  source       StatSource
-  fileName     String
-  rowsRead     Int
-  rowsImported Int
-  createdById  String?
-  createdBy    User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  snapshots    TrackStatSnapshot[]
-  createdAt    DateTime            @default(now())
+  id                   String              @id @default(cuid())
+  bandId               String
+  band                 Band                @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  source               StatSource
+  fileName             String
+  rowsRead             Int
+  rowsImported         Int
+  // Revenue entries this import added to Costs & Revenue (grouped by month, store, release).
+  transactionsImported Int                 @default(0)
+  createdById          String?
+  createdBy            User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  snapshots            TrackStatSnapshot[]
+  transactions         Transaction[]
+  createdAt            DateTime            @default(now())
 
   @@index([bandId, createdAt])
 }
@@ -431,4 +439,68 @@ model PlatformStatSnapshot {
   createdAt  DateTime @default(now())
 
   @@unique([bandId, platform, date])
+}
+
+// -----------------------------------------------------------------------------
+// Costs & Revenue (Phase 4)
+// -----------------------------------------------------------------------------
+
+enum TransactionKind {
+  expense
+  revenue
+}
+
+enum TransactionSource {
+  manual // Entered on the Ledger tab
+  import // Created from a royalty/sales report (grouped by month, store, release)
+  ai // Added by the Band Manager after the user confirmed
+}
+
+// One expense or revenue entry. `amount` is in `currency`; `baseAmount` is the same amount in
+// the app's base currency (config/finance.ts), using `rate` (base units per 1 unit of `currency`).
+// Totals and charts always add up `baseAmount`.
+model Transaction {
+  id          String            @id @default(cuid())
+  bandId      String
+  band        Band              @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  kind        TransactionKind
+  category    String // Category id from config/finance.ts
+  date        DateTime          @db.Date
+  amount      Decimal           @db.Decimal(14, 2)
+  currency    String
+  rate        Decimal           @default(1) @db.Decimal(18, 8)
+  baseAmount  Decimal           @db.Decimal(14, 2)
+  description String
+  payee       String? // Who was paid, or who paid the band
+  notes       String?
+  releaseId   String?
+  release     Release?          @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+  source      TransactionSource @default(manual)
+  importId    String?
+  import      StatImport?       @relation(fields: [importId], references: [id], onDelete: SetNull)
+  // Set on imported entries, so importing the same report again replaces them.
+  externalKey String?
+  createdById String?
+  createdBy   User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([bandId, externalKey])
+  @@index([bandId, date])
+  @@index([bandId, kind, category])
+}
+
+// A saved Projections scenario. `assumptions` follows ProjectionAssumptions (src/lib/finance/projection.ts).
+model Projection {
+  id          String   @id @default(cuid())
+  bandId      String
+  band        Band     @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  name        String
+  assumptions Json
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([bandId, updatedAt])
 }

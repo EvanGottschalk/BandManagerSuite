@@ -29,6 +29,7 @@ export default async function MusicImportPage() {
           source: STAT_SOURCES[i.source].label,
           fileName: i.fileName,
           rows: i.rowsImported,
+          entries: i.transactionsImported,
           when: formatDateTime(i.createdAt),
           by: i.createdBy?.name ?? i.createdBy?.email ?? null,
         }))}

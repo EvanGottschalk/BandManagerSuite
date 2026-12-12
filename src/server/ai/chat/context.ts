@@ -13,6 +13,9 @@ import {
   totalsByTrack,
 } from '@/lib/music/stats';
 import { dayString, loadStatInputs } from '@/server/music/queries';
+import { BASE_CURRENCY, TRANSACTION_CATEGORIES, TRANSACTION_KINDS } from '@config/finance';
+import { monthStart, summarizeMoney } from '@/lib/finance/summary';
+import { firstTransactionDate, loadMoneyInputs } from '@/server/finance/queries';
 import type { MediaKind } from '@/generated/prisma/client';
 import { comingSoonSections, linkablePages } from '@/lib/ai/pages';
 import type { ProfileLinks } from '@/lib/profile/links';
@@ -21,8 +24,18 @@ import { prisma } from '@/server/db/client';
 import { getProfileData } from '@/server/profile/queries';
 import { buildBandContext, type BandContextInput } from '../context';
 
-/** Context slices a persona can ask for. Later phases add gigs, finances, and outreach. */
-export type ContextSlice = 'profile' | 'media' | 'catalog' | 'notes' | 'app';
+/** Context slices a persona can ask for. Later phases add gigs and outreach. */
+export type ContextSlice = 'profile' | 'media' | 'catalog' | 'finance' | 'notes' | 'app';
+
+export type FinanceContext = {
+  months: number;
+  currency: string;
+  count: number; // All entries ever
+  firstDate: string | null; // YYYY-MM-DD
+  totals: { revenue: number; expenses: number; net: number };
+  topCosts: { label: string; value: number }[];
+  scenarios: string[];
+};
 
 export type CatalogContext = {
   releaseCount: number;
@@ -46,7 +59,28 @@ export type ChatContextData = {
   mediaCounts: { kind: MediaKind; count: number; inEpk: number }[];
   notes: { kind: string; text: string; date: string }[];
   catalog?: CatalogContext;
+  finance?: FinanceContext;
 };
+
+/** The money section of the chat context. Pure: exported for tests. */
+export function renderFinance(f: FinanceContext): string {
+  const categories = TRANSACTION_KINDS.map(
+    (k) => `- ${k.id}: ${TRANSACTION_CATEGORIES[k.id].map((c) => c.id).join(', ')}`,
+  ).join('\n');
+  const lines: string[] = [];
+  if (f.count === 0) {
+    lines.push(L.financeEmpty);
+  } else {
+    lines.push(
+      L.financeEntries(f.count, f.firstDate),
+      `${L.financeTotals(f.months)}: ${L.financeLine(f.totals.revenue, f.totals.expenses, f.totals.net, f.currency)}`,
+    );
+    if (f.topCosts.length) lines.push(`${L.topCosts}:`, ...f.topCosts.map((c) => `- ${c.label}: ${c.value}`));
+  }
+  if (f.scenarios.length) lines.push(`${L.scenarios}: ${f.scenarios.join(', ')}`);
+  lines.push(`${L.categories}:`, categories);
+  return `## ${L.finance}\n${lines.join('\n')}`;
+}
 
 /** The catalog section of the chat context. Pure: exported for tests. */
 export function renderCatalog(c: CatalogContext): string {
@@ -95,6 +129,7 @@ export function renderChatContext(data: ChatContextData, slices: readonly Contex
   }
 
   if (slices.includes('catalog') && data.catalog) sections.push(renderCatalog(data.catalog));
+  if (slices.includes('finance') && data.finance) sections.push(renderFinance(data.finance));
 
   if (slices.includes('notes')) {
     const body = data.notes.length
@@ -153,9 +188,37 @@ export async function loadCatalogContext(bandId: string, now: Date = new Date())
   };
 }
 
+/** Money summary for the chat context: entry count, 12-month totals, biggest costs, saved scenarios. */
+export async function loadFinanceContext(bandId: string, now: Date = new Date()): Promise<FinanceContext> {
+  const months = monthsBack(CONTEXT_MONTHS, now);
+  const [count, firstDate, rows, scenarios] = await Promise.all([
+    prisma.transaction.count({ where: { bandId } }),
+    firstTransactionDate(bandId),
+    loadMoneyInputs(bandId, monthStart(months)),
+    prisma.projection.findMany({
+      where: { bandId },
+      orderBy: { updatedAt: 'desc' },
+      take: AI_CONTEXT_LIMITS.scenariosListed,
+      select: { name: true },
+    }),
+  ]);
+  const summary = summarizeMoney(rows, months);
+  return {
+    months: CONTEXT_MONTHS,
+    currency: BASE_CURRENCY,
+    count,
+    firstDate,
+    totals: { revenue: summary.revenue, expenses: summary.expenses, net: summary.net },
+    topCosts: summary.byCategory.expense
+      .slice(0, AI_CONTEXT_LIMITS.topCostCategories)
+      .map((c) => ({ label: c.label, value: c.value })),
+    scenarios: scenarios.map((s) => s.name),
+  };
+}
+
 /** Loads everything the chat context needs for a band. */
 export async function loadChatContext(bandId: string, now: Date = new Date()): Promise<ChatContextData> {
-  const [{ band, profile, links, lineup, completeness }, media, notes, catalog] = await Promise.all([
+  const [{ band, profile, links, lineup, completeness }, media, notes, catalog, finance] = await Promise.all([
     getProfileData(bandId),
     prisma.mediaAsset.groupBy({ by: ['kind', 'inEpk'], where: { bandId, status: 'ready' }, _count: true }),
     prisma.managerNote.findMany({
@@ -164,6 +227,7 @@ export async function loadChatContext(bandId: string, now: Date = new Date()): P
       take: AI_CONTEXT_LIMITS.notes,
     }),
     loadCatalogContext(bandId, now),
+    loadFinanceContext(bandId, now),
   ]);
 
   return {
@@ -195,5 +259,6 @@ export async function loadChatContext(bandId: string, now: Date = new Date()): P
     // Oldest first reads more naturally; we fetched newest first to keep the most recent.
     notes: notes.reverse().map((n) => ({ kind: n.kind, text: n.text, date: n.updatedAt.toISOString().slice(0, 10) })),
     catalog,
+    finance,
   };
 }

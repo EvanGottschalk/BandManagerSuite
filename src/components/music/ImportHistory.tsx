@@ -12,6 +12,7 @@ export type ImportHistoryItem = {
   source: string;
   fileName: string;
   rows: number;
+  entries: number; // Revenue entries added to Costs & Revenue
   when: string;
   by: string | null;
 };
@@ -55,7 +56,15 @@ export function ImportHistory({
               <div className="min-w-0">
                 <p className="truncate font-medium">{item.fileName}</p>
                 <p className="text-xs text-fg-subtle">
-                  {[item.source, IMPORT_COPY.historyRows(item.rows), item.when, item.by].filter(Boolean).join(' · ')}
+                  {[
+                    item.source,
+                    item.rows > 0 || item.entries === 0 ? IMPORT_COPY.historyRows(item.rows) : null,
+                    item.entries > 0 ? IMPORT_COPY.historyEntries(item.entries) : null,
+                    item.when,
+                    item.by,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </p>
               </div>
               {!readOnly &&

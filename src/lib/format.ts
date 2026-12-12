@@ -15,10 +15,14 @@ export function formatCompact(value: number): string {
   return new Intl.NumberFormat(DISPLAY_LOCALE, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 }
 
-/** 1234.5, "USD" -> "$1,234.50" */
-export function formatMoney(value: number, currency: string): string {
+/** 1234.5, "USD" -> "$1,234.50". `small` keeps tiny amounts readable: 0.0034 -> "$0.0034". */
+export function formatMoney(value: number, currency: string, small = false): string {
   try {
-    return new Intl.NumberFormat(DISPLAY_LOCALE, { style: 'currency', currency }).format(value);
+    const options: Intl.NumberFormatOptions =
+      small && Math.abs(value) > 0 && Math.abs(value) < 1
+        ? { style: 'currency', currency, maximumSignificantDigits: 3 }
+        : { style: 'currency', currency };
+    return new Intl.NumberFormat(DISPLAY_LOCALE, options).format(value);
   } catch {
     // Unknown currency code: show the number and the code.
     return `${value.toFixed(2)} ${currency}`;

@@ -108,8 +108,9 @@ export const STAT_RANGES = [
 export type StatRangeId = (typeof STAT_RANGES)[number]['id'];
 export const DEFAULT_STAT_RANGE: StatRangeId = '12m';
 
-// Currency assumed for revenue when a file doesn't say. Totals only add up rows in this currency;
-// other currencies are listed separately. Phase 4 (Costs & Revenue) adds conversion.
+// Currency assumed for revenue when a file doesn't say. Song-stat totals only add up rows in this
+// currency; other currencies are listed separately. It is also the Costs & Revenue base currency
+// (config/finance.ts), where other currencies are converted.
 export const DEFAULT_CURRENCY = 'USD';
 
 // Query parameters on the Stats tab (/music/stats?metric=streams&range=12m&tracks=a,b).

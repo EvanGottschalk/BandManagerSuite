@@ -59,7 +59,7 @@ The client (`useChatStream`) shows a **live copy** of the turn while it streams,
 
 ## 4. Context and tools
 
-**Context** (`src/server/ai/chat/context.ts`), as the second system block: today's date; the full profile (bios, influences, goals, contact email, links, EPK status, completeness and missing items) and lineup; media counts per kind (and how many are in the press kit); the 40 most recent manager notes; the pages the AI may link to; and the sections that are "coming soon" (so it doesn't pretend to have gig, music, or money data). Personas choose slices: `profile`, `media`, `catalog` (Phase 3: catalog counts, recent releases, 12-month totals, top tracks), `notes`, `app`.
+**Context** (`src/server/ai/chat/context.ts`), as the second system block: today's date; the full profile (bios, influences, goals, contact email, links, EPK status, completeness and missing items) and lineup; media counts per kind (and how many are in the press kit); the 40 most recent manager notes; the pages the AI may link to; and the sections that are "coming soon" (so it doesn't pretend to have gig, music, or money data). Personas choose slices: `profile`, `media`, `catalog` (Phase 3: catalog counts, recent releases, 12-month totals, top tracks), `finance` (Phase 4: ledger totals, biggest costs, saved scenarios, category ids), `notes`, `app`. A new chat can open with a pre-filled message (`/manager?prompt=`).
 
 **Tools** (`src/server/ai/tools/`):
 
@@ -72,6 +72,9 @@ The client (`useChatStream`) shows a **live copy** of the turn while it streams,
 | `list_catalog` | read | Releases with tracks (Phase 3; see `Features/4 - Music Manager (Catalog, Stats, CSV Import, Spotify).md`) |
 | `get_track_stats` | read | One track's totals, by platform and month (Phase 3) |
 | `compare_tracks` | read | 2–8 tracks on one metric, month by month (Phase 3) |
+| `get_financial_summary` | read | Ledger totals, by month, category, and release, and the largest entries (Phase 4; see `Features/5 - Costs & Revenue (Ledger, Overview, Projections).md`) |
+| `run_projection` | read | Runs the Projections model from the defaults or a saved scenario with changes (Phase 4) |
+| `add_transaction` | write | Adds a ledger entry after the user confirms (Phase 4) |
 
 Each tool's input is a zod schema, sent to the API as JSON Schema and validated again before the handler runs. Tool descriptions the model reads are in `config/ai_prompts.ts` (`TOOL_DESCRIPTIONS`, `TOOL_FIELD_DESCRIPTIONS`, `TOOL_RESULT_TEXT`). Later phases add tools to the registry and list them in the persona.
 
