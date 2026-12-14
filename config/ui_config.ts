@@ -53,6 +53,16 @@ export const FULL_HEIGHT_PAGE_CLASSES =
   'h-[calc(100dvh-var(--bms-top-bar-height)-var(--bms-mobile-tab-bar-height)-env(safe-area-inset-bottom)-3rem)] ' +
   'lg:h-[calc(100dvh-var(--bms-top-bar-height)-5.5rem)]';
 
+// Guide chat side panel (Direct Promotion now, Social later): docked on the right from lg up,
+// a bottom sheet below. Remembers whether it was open (localStorage).
+export const GUIDE_PANEL = {
+  dockClasses:
+    'sticky top-[calc(var(--bms-top-bar-height)+1.5rem)] h-[calc(100dvh-var(--bms-top-bar-height)-3.5rem)] w-96 shrink-0',
+  sheetChatClasses: 'h-[65dvh]',
+  dockMediaQuery: '(min-width: 64rem)', // Tailwind's lg breakpoint
+  storageKey: 'bms-guide-open',
+} as const;
+
 // Locale for numbers, money, and dates shown in the app (Intl formatting).
 export const DISPLAY_LOCALE = 'en-US';
 

@@ -21,6 +21,7 @@ export function useChatStream({
   lastRowId,
   threadHref,
   onRestoreText,
+  onTurnEnd,
 }: {
   bandId: string;
   section: ChatSectionId;
@@ -28,6 +29,9 @@ export function useChatStream({
   lastRowId: string | null;
   threadHref: (id: string) => string;
   onRestoreText: (text: string) => void;
+  // Replaces the default (navigate to a new thread, else refresh the page): for chats that
+  // live in a side panel and reload their own messages. Gets the thread id (new or current).
+  onTurnEnd?: (threadId: string | null) => void;
 }) {
   const router = useRouter();
   const [live, setLive] = useState<LiveTurn | null>(null);
@@ -83,12 +87,15 @@ export function useChatStream({
         abortRef.current = null;
         setStreaming(false);
         startTransition(() => {
-          if (newThreadId && !threadId) router.push(threadHref(newThreadId));
+          if (onTurnEnd) {
+            onTurnEnd(newThreadId ?? threadId);
+            router.refresh(); // Tools may have changed what the page shows
+          } else if (newThreadId && !threadId) router.push(threadHref(newThreadId));
           else router.refresh();
         });
       }
     },
-    [bandId, section, threadId, lastRowId, threadHref, onRestoreText, router],
+    [bandId, section, threadId, lastRowId, threadHref, onRestoreText, onTurnEnd, router],
   );
 
   const stop = useCallback(() => abortRef.current?.abort(), []);

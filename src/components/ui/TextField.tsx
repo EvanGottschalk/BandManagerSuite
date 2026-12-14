@@ -9,17 +9,19 @@ type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   error?: string;
   /** Small text next to the label, e.g. "Optional". */
   labelAside?: ReactNode;
+  /** Keep the label for screen readers only (search boxes, filter bars). */
+  hideLabel?: boolean;
 };
 
 /** Labeled text input with hint and error text, wired up for screen readers. */
-export function TextField({ label, hint, error, labelAside, className, id, ...props }: TextFieldProps) {
+export function TextField({ label, hint, error, labelAside, hideLabel, className, id, ...props }: TextFieldProps) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const { hintId, errorId, describedBy } = fieldDescriptionIds(inputId, hint, error);
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
-      <label htmlFor={inputId} className={fieldLabelClasses}>
+      <label htmlFor={inputId} className={cn(fieldLabelClasses, hideLabel && 'sr-only')}>
         <span>{label}</span>
         {labelAside && <span className="text-xs font-normal text-fg-subtle">{labelAside}</span>}
       </label>

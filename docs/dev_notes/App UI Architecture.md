@@ -1,6 +1,6 @@
 # App UI Architecture
 
-> **Status:** The shell, sign-in, onboarding, and section placeholders are built (Phase 0). Band Profile and the public EPK are built (Phase 1). The Band Manager chat is built (Phase 2). The Music Manager is built (Phase 3). Costs & Revenue is built (Phase 4). Gigs is built (Phase 5). Other sections' sub-views are still planned. The AI guide chats are also given this map so they can direct users around the UI.
+> **Status:** The shell, sign-in, onboarding, and section placeholders are built (Phase 0). Band Profile and the public EPK are built (Phase 1). The Band Manager chat is built (Phase 2). The Music Manager is built (Phase 3). Costs & Revenue is built (Phase 4). Gigs is built (Phase 5). Direct Promotion and its guide chat panel are built (Phase 6). Other sections' sub-views are still planned. The AI guide chats are also given this map so they can direct users around the UI.
 
 ## 1. Shell ✅
 
@@ -47,7 +47,7 @@ Routes marked ✅ are built. Every other section route exists as a placeholder (
 | `/manager` | Band Manager chat ✅ | Full-height page. Desktop: thread list + AI usage meter (left) · chat · manager notes (right, from xl). Below lg/xl, "Chats" and "Notes" open as sheets. `/manager` = new chat (starter prompts); `/manager/[threadId]` = a conversation (404 if not the active band's). |
 | `/music` | Music Manager ✅ | Tabs: **Catalog** (`/music`: release grid, tracks without a release, "New release") · **Stats** (`/music/stats?metric=&range=&tracks=`: tiles, monthly chart by platform, by platform, top tracks, track comparison) · **Import** (`/music/import`: CSV wizard + past imports with Undo) · **Spotify** (`/music/spotify`: link artist, Sync now, Unlink). Release page: `/music/releases/[releaseId]` (artwork, details, tracklist, streams chart; 404 if not the active band's). A track's chart icon opens Stats with that track compared. |
 | `/gigs` | Gigs ✅ | Tabs: **Shows** (`/gigs?when=upcoming\|past&status=`: gigs by month, status chips, turnout, net; past tiles; "needs an update" for past open gigs) · **Calendar** (`/gigs/calendar?month=YYYY-MM`: month grid, a day list on phones) · **Pipeline** (`/gigs/pipeline`: Kanban by status, drag or move menu) · **Venues** (`/gigs/venues`: search, table / list). Gig page `/gigs/[gigId]` (status menu, schedule, deal and payout, money from linked ledger entries, booking contact, notes, Edit/Draft pitch/Plan promotion/Delete). Venue page `/gigs/venues/[venueId]` (details, tiles, booking contacts, shows, Add gig here, Draft pitch). Add/edit gig, venue, and contact in dialogs. |
-| `/promotion/direct` | Direct Promotion | Campaigns · Pipeline board · Contacts · Compose/Review drafts · Guide chat panel |
+| `/promotion/direct` | Direct Promotion ✅ | Tabs: **Campaigns** (`/promotion/direct?archived=1&new=release:<id>\|gig:<id>`: campaign cards with stage bar, reply rate, due/draft/scheduled badges; New campaign dialog) · **Contacts** (`/promotion/direct/contacts?q=&type=&genre=&where=&tag=&page=&new=1`: filters, table / list, selection bar → Add to campaign, Add contact, Import CSV) · **Follow-ups** (`/promotion/direct/follow-ups`: didn't send, due, scheduled). Campaign page `/promotion/direct/campaigns/[campaignId]?view=board\|review&thread=<id>` (header actions, tiles, Kanban by stage with sideways scroll, Review drafts, Add contacts and Draft pitches dialogs, conversation dialog with the draft editor). Contact page `/promotion/direct/contacts/[contactId]` (details, do-not-contact, campaigns, add to campaign). Import `/promotion/direct/contacts/import`. **Ask the guide** opens the guide chat panel on every tab. |
 | `/promotion/social` | Social Media Promotion | Calendar · Generator · Approval queue · Analytics · Guide chat panel |
 | `/finance` | Costs & Revenue ✅ | Tabs: **Overview** (`/finance?range=`: tiles, revenue vs. expenses by month, running total, by category, revenue by release, revenue by gig) · **Ledger** (`/finance/ledger?kind=&category=&release=&gig=&range=&q=&page=`: filters, totals, table on desktop / list on phones, add/edit in a dialog, two-step delete) · **Projections** (`/finance/projections`: grouped sliders, live tiles and charts, saved scenarios, compare up to 4, "Use my numbers", "Ask the Band Manager") · **Import** (`/finance/import`: the shared CSV wizard, earnings → revenue entries, plus past imports with Undo) |
 | `/settings` | Settings | Account · Bands & Members · Appearance · Connections · AI · Notifications · Data |
@@ -66,7 +66,9 @@ Routes marked ✅ are built. Every other section route exists as a placeholder (
 | Band Profile → EPK | Direct Promotion, Gigs (booking pitches) | The EPK link is inserted into pitches automatically |
 | Music → Release | Direct (Campaign), Social (Generator), Finance (revenue per release) | "Promote this release" action on a release page |
 | Gigs → Gig | Social (Generator), Direct (Campaign), Finance (per-gig P&L) | "Promote this gig" action. Gig transactions appear in the Ledger. Built: the gig page adds income/costs as ledger entries linked to the gig, shows its P&L, and links to the Ledger filtered to it; ledger entries link back; Overview shows revenue by gig ✅. Until Phase 7, "Plan promotion with the Band Manager" opens `/manager?prompt=` with the gig described ✅ |
-| Gigs → Venues / booking contacts | Direct Promotion → Contacts | Shared contact records (type venue/booker/promoter). Built: the `Contact` model and booking contacts on venue pages ✅; the Contacts CRM comes with Phase 6 |
+| Gigs → Venues / booking contacts | Direct Promotion → Contacts | Shared contact records (type venue/booker/promoter). Built: venue contacts show in the Contacts CRM, and their contact page links back to the venue ✅ |
+| Gigs → Draft pitch | Direct Promotion → campaign | "Save to Direct Promotion" saves the edited pitch as a draft in a "Booking: …" campaign and opens that conversation to send and follow up ✅ |
+| Music → Release, Gigs → Gig | Direct Promotion → Campaigns | "Start a press campaign" opens the new-campaign dialog linked to the release or gig (`?new=`) ✅ |
 | Gigs → Venue / Gig → "Draft pitch" | Claude + Band Profile + Music + past gigs | AI booking pitch with the EPK link, stats, and past draw at similar venues; copy or open in the mail app ✅ |
 | Band Manager | Gigs | Gigs summary in context; `get_gigs`, `get_gig_performance`, `draft_booking_pitch`, and `create_gig` (confirmation card that links to the new gig) ✅ |
 | Gigs (played) | Costs & Revenue → Projections | "Use my numbers" fills gigs per month, capacity, sell-through, ticket price, and cost per gig ✅ |
@@ -115,8 +117,16 @@ Routes marked ✅ are built. Every other section route exists as a placeholder (
   - **Status chips** with tone styles (`GigStatusChip`), and a date block in list rows.
   - The ledger form can be opened with defaults (kind, category, date, gig, currency), used by "Add income / Add cost" on a gig.
   - Confirmation card for `create_gig`, which links to the new gig once it's saved.
+- **Built (Phase 6):**
+  - `GuidePanel` (`src/components/chat/`): a section's guide chat. "Ask the guide" in the page header opens it; from `lg` up it docks on the right of the content (sticky, viewport height, remembers open/closed), and below `lg` it opens as a sheet. Earlier-chats picker and New chat. It reuses `ChatPanel` (`compact` layout, `onTurnEnd` to reload in place). Social (Phase 7) will use it too.
+  - `KanbanBoard` gains `scroll` (fixed-width columns that always scroll sideways, for 6+ columns). `Modal` gains `wide` (a larger dialog for conversations, contact forms, and pickers). `TextField` gains `hideLabel` (screen-reader-only label for search and filter boxes).
+  - `ToneChip` (shared status chip styles; `GigStatusChip` and `StageChip` use it) and `LocalDateTime` (a moment shown in the viewer's time zone).
+  - **Selection bar** pattern: row checkboxes, select the page, "select all N matching", then an action (Contacts → Add to campaign).
+  - **Review queue** pattern: a list of editable drafts, each with its own send / schedule / save controls (campaign → Review drafts).
+  - **Step-by-step import** (Contacts → Import CSV): pick a file, match columns, check a preview with reasons rows are left out, then import.
+  - Confirmation cards for `add_contact`, `create_campaign`, `add_to_campaign`, and `save_outreach_draft` (shows the email), each linking to what was saved.
 - **Confirmation cards:** shown for any AI write action or outbound action (built for manager notes; later phases reuse them).
 - **Empty states:** each includes a primary CTA and an "Ask the AI" shortcut.
 - **Charts:** a common wrapper with time-range selector, compare toggle, and theme-aware colors (purple and green accents).
 - **Calendar:** one component used by Gigs and the Social content calendar (built: `MonthCalendar` ✅; Social adds a week view).
-- **Kanban board:** one component used by the Gigs booking pipeline and Direct Promotion campaigns (built: `KanbanBoard` ✅).
+- **Kanban board:** one component used by the Gigs booking pipeline and Direct Promotion campaigns (built: `KanbanBoard` ✅, both ✅).

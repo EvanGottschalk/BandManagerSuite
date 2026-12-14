@@ -1,10 +1,12 @@
 'use client';
 
-import { ArrowRight, CalendarDays, Check, NotebookPen, ReceiptText, Search, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, Mail, Megaphone, NotebookPen, ReceiptText, Search, UserPlus, Users, X } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { MANAGER_NOTE_KINDS } from '@config/ai';
-import { CHAT_COPY, GIG_COPY, GIGS_COPY, LEDGER_COPY, NOTES_COPY, TOOL_CARD_COPY } from '@config/copy';
+import { CONTACT_TYPES } from '@config/contacts';
+import { CHAT_COPY, GIG_COPY, GIGS_COPY, LEDGER_COPY, NOTES_COPY, OUTREACH_COPY, TOOL_CARD_COPY } from '@config/copy';
+import { CAMPAIGN_GOALS } from '@config/outreach';
 import { BASE_CURRENCY, TRANSACTION_KINDS } from '@config/finance';
 import { GIG_BILLINGS, GIG_DEFAULTS, GIG_STATUSES } from '@config/gigs';
 import { ICON_SIZE } from '@config/ui_config';
@@ -39,7 +41,117 @@ export function ToolCard({
   if (part.name === 'save_manager_note') return <NoteCard part={part} decision={decision} onDecide={onDecide} />;
   if (part.name === 'add_transaction') return <TransactionCard part={part} decision={decision} onDecide={onDecide} />;
   if (part.name === 'create_gig') return <GigCard part={part} decision={decision} onDecide={onDecide} />;
+  if (part.name === 'add_contact') return <ContactCard part={part} decision={decision} onDecide={onDecide} />;
+  if (part.name === 'create_campaign') return <CampaignCard part={part} decision={decision} onDecide={onDecide} />;
+  if (part.name === 'add_to_campaign') return <AddToCampaignCard part={part} decision={decision} onDecide={onDecide} />;
+  if (part.name === 'save_outreach_draft') return <OutreachDraftCard part={part} decision={decision} onDecide={onDecide} />;
   return <LookupChip part={part} />;
+}
+
+const inputText = (part: ToolPart, key: string) => {
+  const input = isRecord(part.input) ? part.input : {};
+  return typeof input[key] === 'string' ? (input[key] as string) : null;
+};
+const savedHref = (part: ToolPart) => {
+  const data = isRecord(part.data) ? part.data : null;
+  return part.status === 'ok' && typeof data?.href === 'string' && data.href.startsWith('/') ? data.href : null;
+};
+
+function OpenLink({ href, label }: { href: string | null; label: string }) {
+  if (!href) return null;
+  return (
+    <Link href={href} className={buttonClasses('secondary', 'sm', 'self-start')}>
+      {label}
+      <ArrowRight size={ICON_SIZE.button} />
+    </Link>
+  );
+}
+
+/** A contact the AI wants to add. */
+function ContactCard({ part, decision, onDecide }: DecisionProps) {
+  const input = isRecord(part.input) ? part.input : {};
+  const type = CONTACT_TYPES.find((t) => t.id === input.type)?.label ?? null;
+  const list = (key: string) => (Array.isArray(input[key]) ? (input[key] as unknown[]).filter((v) => typeof v === 'string').join(', ') : null);
+  return (
+    <ActionCard
+      part={part}
+      decision={decision}
+      onDecide={onDecide}
+      icon={<UserPlus size={ICON_SIZE.button} className="text-purple" />}
+      title={TOOL_CARD_COPY.add_contact}
+      badge={type}
+    >
+      <p className="text-sm font-medium">{inputText(part, 'name')}</p>
+      <p className="text-xs text-fg-muted">
+        {[inputText(part, 'organization'), inputText(part, 'email'), inputText(part, 'location'), list('genres')].filter(Boolean).join(' · ')}
+      </p>
+      {inputText(part, 'notes') && <p className="text-xs text-fg-muted">{inputText(part, 'notes')}</p>}
+      <OpenLink href={savedHref(part)} label={TOOL_CARD_COPY.openContact} />
+    </ActionCard>
+  );
+}
+
+/** A campaign the AI wants to create. */
+function CampaignCard({ part, decision, onDecide }: DecisionProps) {
+  const input = isRecord(part.input) ? part.input : {};
+  const goal = CAMPAIGN_GOALS.find((g) => g.id === input.goal)?.label ?? null;
+  return (
+    <ActionCard
+      part={part}
+      decision={decision}
+      onDecide={onDecide}
+      icon={<Megaphone size={ICON_SIZE.button} className="text-purple" />}
+      title={TOOL_CARD_COPY.create_campaign}
+      badge={goal}
+    >
+      <p className="text-sm font-medium">{inputText(part, 'name')}</p>
+      {inputText(part, 'release') && <p className="text-xs text-fg-muted">{OUTREACH_COPY.forRelease(inputText(part, 'release')!)}</p>}
+      {inputText(part, 'brief') && <p className="text-xs whitespace-pre-line text-fg-muted">{inputText(part, 'brief')}</p>}
+      <OpenLink href={savedHref(part)} label={TOOL_CARD_COPY.openCampaign} />
+    </ActionCard>
+  );
+}
+
+/** Contacts the AI wants to add to a campaign. */
+function AddToCampaignCard({ part, decision, onDecide }: DecisionProps) {
+  const input = isRecord(part.input) ? part.input : {};
+  const count = Array.isArray(input.contactIds) ? input.contactIds.length : 0;
+  const campaign = inputText(part, 'campaign');
+  return (
+    <ActionCard
+      part={part}
+      decision={decision}
+      onDecide={onDecide}
+      icon={<Users size={ICON_SIZE.button} className="text-purple" />}
+      title={TOOL_CARD_COPY.add_to_campaign}
+      badge={TOOL_CARD_COPY.addToCampaignCount(count)}
+    >
+      {campaign && <p className="text-sm">{TOOL_CARD_COPY.intoCampaign(campaign)}</p>}
+      <OpenLink href={savedHref(part)} label={TOOL_CARD_COPY.openCampaign} />
+    </ActionCard>
+  );
+}
+
+/** An email the AI wants to save as a draft (never sent from here). */
+function OutreachDraftCard({ part, decision, onDecide }: DecisionProps) {
+  const input = isRecord(part.input) ? part.input : {};
+  const kind = input.kind === 'follow_up' || input.kind === 'pitch' ? TOOL_CARD_COPY.draftKinds[input.kind] : null;
+  const campaign = inputText(part, 'campaign');
+  return (
+    <ActionCard
+      part={part}
+      decision={decision}
+      onDecide={onDecide}
+      icon={<Mail size={ICON_SIZE.button} className="text-purple" />}
+      title={TOOL_CARD_COPY.save_outreach_draft}
+      badge={kind}
+    >
+      {campaign && <p className="text-xs text-fg-muted">{TOOL_CARD_COPY.intoCampaign(campaign)}</p>}
+      <p className="text-sm font-medium">{inputText(part, 'subject')}</p>
+      <p className="line-clamp-6 text-sm whitespace-pre-line text-fg-muted">{inputText(part, 'body')}</p>
+      <OpenLink href={savedHref(part)} label={TOOL_CARD_COPY.openDraft} />
+    </ActionCard>
+  );
 }
 
 const isGigStatus = (v: unknown): v is GigStatus => GIG_STATUSES.some((s) => s.id === v);
@@ -106,7 +218,8 @@ function PageLinkCard({ part }: { part: ToolPart }) {
 }
 
 function LookupChip({ part }: { part: ToolPart }) {
-  const label = part.name in TOOL_CARD_COPY ? TOOL_CARD_COPY[part.name as keyof typeof TOOL_CARD_COPY] : TOOL_CARD_COPY.unknown;
+  const value = part.name in TOOL_CARD_COPY ? TOOL_CARD_COPY[part.name as keyof typeof TOOL_CARD_COPY] : null;
+  const label = typeof value === 'string' ? value : TOOL_CARD_COPY.unknown;
   return (
     <p className="my-1 inline-flex items-center gap-2 self-start rounded-full border border-line px-3 py-1 text-xs text-fg-muted">
       <Search size={ICON_SIZE.chip} />

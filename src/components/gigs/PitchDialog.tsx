@@ -1,6 +1,7 @@
 'use client';
 
-import { Check, Copy, Mail, Sparkles } from 'lucide-react';
+import { Check, Copy, Mail, Send, Sparkles } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { MAILTO_PREFIX } from '@config/contacts';
 import { PITCH_COPY } from '@config/copy';
@@ -15,6 +16,7 @@ import { TextArea } from '@/components/ui/TextArea';
 import { TextField } from '@/components/ui/TextField';
 import { ThreeDotLoader } from '@/components/ui/ThreeDotLoader';
 import { draftBookingPitchAction } from '@/server/gigs/actions';
+import { saveBookingPitchAction } from '@/server/outreach/actions';
 
 export type PitchContact = { id: string; name: string; email: string | null };
 
@@ -46,6 +48,8 @@ export function PitchDialog({
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<'subject' | 'body' | null>(null);
   const [pending, startTransition] = useTransition();
+  const [saving, startSaving] = useTransition();
+  const router = useRouter();
   const email = contacts.find((c) => c.id === contactId)?.email ?? null;
 
   function generate() {
@@ -59,6 +63,19 @@ export function PitchDialog({
       setSubject(result.subject);
       setBody(result.body);
       setHasDraft(true);
+    });
+  }
+
+  // Hands the edited pitch to Direct Promotion (as a draft in the gig's or venue's booking
+  // campaign) and opens it there, where it can be sent and followed up.
+  function saveToOutreach() {
+    if (!contactId) return;
+    setError(null);
+    startSaving(async () => {
+      const result = await saveBookingPitchAction(bandId, { venueId: venue.id, gigId, contactId, subject, body });
+      if (!result.ok) return setError(result.error);
+      onOpenChange(false);
+      router.push(result.href);
     });
   }
 
@@ -138,7 +155,19 @@ export function PitchDialog({
                 )}
               </div>
             </div>
-            <p className="text-xs text-fg-subtle">{PITCH_COPY.sendNote}</p>
+            <div className="flex flex-col gap-2 border-t border-line pt-4">
+              <p className="text-xs text-fg-subtle">{contactId ? PITCH_COPY.sendNote : PITCH_COPY.needsContact}</p>
+              <Button variant="secondary" size="sm" className="self-start" onClick={saveToOutreach} disabled={!contactId || saving}>
+                {saving ? (
+                  <ThreeDotLoader label={PITCH_COPY.saving} />
+                ) : (
+                  <>
+                    <Send size={ICON_SIZE.button} />
+                    {PITCH_COPY.saveToOutreach}
+                  </>
+                )}
+              </Button>
+            </div>
           </>
         )}
       </div>

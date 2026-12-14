@@ -6,6 +6,16 @@ import { getProfileGapsTool, linkToPageTool, listMediaTool, saveManagerNoteTool 
 import { addTransactionTool, getFinancialSummaryTool, runProjectionTool } from './finance';
 import { createGigTool, draftBookingPitchTool, getGigPerformanceTool, getGigsTool } from './gigs';
 import { compareTracksTool, getTrackStatsTool, listCatalogTool } from './music';
+import {
+  addContactTool,
+  addToCampaignTool,
+  createCampaignTool,
+  getCampaignTool,
+  getCampaignsTool,
+  getOutreachFactsTool,
+  saveOutreachDraftTool,
+  searchContactsTool,
+} from './outreach';
 import type { ChatTool, ToolContext } from './types';
 
 /** Every tool the chat personas can use. Personas pick theirs by name (src/server/ai/chat/personas.ts). */
@@ -24,6 +34,14 @@ export const TOOL_REGISTRY: readonly ChatTool[] = [
   getGigPerformanceTool,
   createGigTool,
   draftBookingPitchTool,
+  searchContactsTool,
+  getCampaignsTool,
+  getCampaignTool,
+  getOutreachFactsTool,
+  addContactTool,
+  createCampaignTool,
+  addToCampaignTool,
+  saveOutreachDraftTool,
 ] as ChatTool[];
 
 export type ToolName =
@@ -40,7 +58,15 @@ export type ToolName =
   | 'get_gigs'
   | 'get_gig_performance'
   | 'create_gig'
-  | 'draft_booking_pitch';
+  | 'draft_booking_pitch'
+  | 'search_contacts'
+  | 'get_campaigns'
+  | 'get_campaign'
+  | 'get_outreach_facts'
+  | 'add_contact'
+  | 'create_campaign'
+  | 'add_to_campaign'
+  | 'save_outreach_draft';
 
 export function getTool(name: string): ChatTool | undefined {
   return TOOL_REGISTRY.find((t) => t.name === name);

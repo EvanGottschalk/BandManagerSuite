@@ -3,6 +3,7 @@
 // Phase 2: AI chat threads, manager notes, AI usage.
 // Phase 3: music catalog (releases, tracks), track stats, CSV imports, platform connections.
 // Phase 4: ledger transactions, projection scenarios. Phase 5: venues, contacts, gigs.
+// Phase 6: contact CRM fields, outreach campaigns, threads, and messages.
 // See docs/dev_notes/Plans/1 - Initial Development Plan.md §5 for the full target model.
 
 generator client {
@@ -38,6 +39,8 @@ model User {
   transactions    Transaction[]
   projections     Projection[]
   gigs            Gig[]
+  campaigns       Campaign[]
+  outreachDrafts  OutreachMessage[]
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 }
@@ -115,6 +118,8 @@ model Band {
   venues        Venue[]
   contacts      Contact[]
   gigs          Gig[]
+  campaigns     Campaign[]
+  outreach      OutreachThread[]
   activeFor     User[]                 @relation("ActiveBand")
   createdAt     DateTime               @default(now())
   updatedAt     DateTime               @updatedAt
@@ -323,6 +328,7 @@ model Release {
   spotifyUrl     String?
   tracks         Track[]
   transactions   Transaction[]
+  campaigns      Campaign[]
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
@@ -565,13 +571,19 @@ model Contact {
   website      String?
   notes        String?
   tags         String[]
+  // Phase 6 (Direct Promotion CRM)
+  genres       String[] // Genres they cover, for "genre fit"
+  location     String? // Where they're based or what they cover: "Austin, TX", "UK", "Online"
+  optedOut     Boolean     @default(false) // "Do not contact": nothing can be sent to them
   venueId      String?
   venue        Venue?      @relation(fields: [venueId], references: [id], onDelete: SetNull)
   bookedGigs   Gig[]
+  outreach     OutreachThread[]
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
   @@index([bandId, type])
+  @@index([bandId, email])
   @@index([venueId])
 }
 
@@ -624,6 +636,7 @@ model Gig {
   ticketsSold      Int?
   notes            String?
   transactions     Transaction[]
+  campaigns        Campaign[]
   createdById      String?
   createdBy        User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
   createdAt        DateTime      @default(now())
@@ -632,4 +645,118 @@ model Gig {
   @@index([bandId, date])
   @@index([bandId, status])
   @@index([venueId])
+}
+
+// --- Direct Promotion (Phase 6) ----------------------------------------------------------
+
+// What a campaign is for: a release, a gig, or anything else (a tour, a video, a goal).
+enum CampaignGoal {
+  release
+  gig
+  general
+}
+
+model Campaign {
+  id          String           @id @default(cuid())
+  bandId      String
+  band        Band             @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  name        String
+  goal        CampaignGoal     @default(general)
+  releaseId   String?
+  release     Release?         @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+  gigId       String?
+  gig         Gig?             @relation(fields: [gigId], references: [id], onDelete: SetNull)
+  brief       String? // The angle: what's being pitched and why now. The AI pitch writer uses it.
+  startDate   DateTime?        @db.Date
+  endDate     DateTime?        @db.Date
+  archived    Boolean          @default(false)
+  threads     OutreachThread[]
+  createdById String?
+  createdBy   User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([bandId, archived, updatedAt])
+  @@index([releaseId])
+  @@index([gigId])
+}
+
+// The outreach pipeline for one contact in one campaign.
+enum OutreachStage {
+  to_pitch
+  pitched
+  followed_up
+  replied
+  won
+  lost
+}
+
+model OutreachThread {
+  id         String            @id @default(cuid())
+  bandId     String
+  band       Band              @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  campaignId String
+  campaign   Campaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contactId  String
+  contact    Contact           @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  stage      OutreachStage     @default(to_pitch)
+  followUpOn DateTime?         @db.Date // Reminder: follow up on or after this day (cleared once they reply)
+  lastSentAt DateTime?
+  notes      String?
+  messages   OutreachMessage[]
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  @@unique([campaignId, contactId])
+  @@index([bandId, stage])
+  @@index([bandId, followUpOn])
+  @@index([contactId])
+}
+
+// pitch and follow_up are emails from the band; reply is a reply the band logged by hand.
+enum OutreachMessageKind {
+  pitch
+  follow_up
+  reply
+}
+
+// draft → (scheduled →) sending → sent, or failed (can be retried). canceled: a scheduled
+// follow-up that was called off (they replied, or the user canceled it).
+enum OutreachMessageStatus {
+  draft
+  scheduled
+  sending
+  sent
+  failed
+  canceled
+}
+
+// email: sent by the app (Resend). manual: sent by the band from their own email (or a logged reply).
+enum OutreachSentVia {
+  email
+  manual
+}
+
+model OutreachMessage {
+  id           String                @id @default(cuid())
+  threadId     String
+  thread       OutreachThread        @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  kind         OutreachMessageKind   @default(pitch)
+  status       OutreachMessageStatus @default(draft)
+  subject      String
+  body         String
+  toEmail      String? // Set when sent
+  scheduledFor DateTime?
+  sentAt       DateTime?
+  sentVia      OutreachSentVia?
+  providerId   String? // The email service's message id
+  error        String? // Why the last send failed
+  aiDrafted    Boolean               @default(false)
+  createdById  String?
+  createdBy    User?                 @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  @@index([threadId, createdAt])
+  @@index([status, scheduledFor])
 }

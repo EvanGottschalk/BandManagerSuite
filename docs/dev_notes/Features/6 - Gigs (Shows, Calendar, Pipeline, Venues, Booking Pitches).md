@@ -30,6 +30,7 @@ Route `/gigs`, with four tabs (`GIGS_TABS` in `config/gigs.ts`). The header and 
 - **Actions:**
   - Edit.
   - Draft pitch (only when the gig has a venue and is still open).
+  - Start a press campaign (upcoming, not cancelled) → Direct Promotion's new-campaign dialog, linked to this gig (Phase 6).
   - Plan promotion (upcoming, not cancelled) → opens the Band Manager with a prompt that describes the gig.
   - Delete (two-step; its ledger entries stay, unlinked).
 - **Schedule:** load-in, doors, set time, set length.
@@ -66,7 +67,7 @@ Creating a gig opens its page.
 | Model | Notes |
 |-------|-------|
 | `Venue` | `name`, `city`, `region`, `country`, `capacity`, `address`, `website`, `notes`. Has contacts and gigs. |
-| `Contact` | Shared with Direct Promotion (Phase 6). `type` (`ContactType`: press, reviewer, radio, playlist, blog, venue, booker, promoter, label, other), `name`, `organization`, `email`, `phone`, `website`, `notes`, `tags[]`, `venueId` (SetNull). The UI offers only the booking types (booker, promoter, venue staff) for now. |
+| `Contact` | Shared with Direct Promotion (Phase 6). `type` (`ContactType`: press, reviewer, radio, playlist, blog, venue, booker, promoter, label, other), `name`, `organization`, `email`, `phone`, `website`, `notes`, `tags[]`, `venueId` (SetNull); Phase 6 adds `genres[]`, `location`, `optedOut`. The venue form offers only the booking types (booker, promoter, venue staff); every contact, venue ones included, is in Direct Promotion → Contacts. |
 | `Gig` | `title?`, `date` (day), `status`, `billing`, `venueId?` (SetNull), `bookingContactId?` (SetNull), `loadIn`/`doors`/`setTime` ("HH:MM", venue-local), `setLengthMin`, `dealType`, `fee`, `dealPercent`, `ticketPrice`, `currency`, `capacity?` (overrides the venue's), `ticketsSold`, `notes`, `createdById`. |
 | `Transaction` | Gains `gigId?` → `Gig` (SetNull). |
 
@@ -90,7 +91,7 @@ Limits: `GIG_LIMITS`, `VENUE_LIMITS`, `CONTACT_LIMITS` (3,000 gigs, 1,000 venues
   - `parsePitch` splits the reply into subject and body.
   - Usage is recorded as task `pitch`.
 - The subject and body are editable. They can be copied, opened in the mail app (`mailto:` with the contact's email), or regenerated. A notice suggests publishing the EPK when it isn't.
-- **Sending from the app and follow-ups are Phase 6** (Direct Promotion).
+- **Save to Direct Promotion** (Phase 6, needs a contact picked): `saveBookingPitchAction` saves the edited pitch as a draft in a "Booking: …" campaign (the gig's campaign if it has one, else one for the venue, created when needed), then opens that conversation in Direct Promotion, where it can be sent, scheduled, and followed up. See `Features/7 - Direct Promotion …`.
 
 ## 5. Costs & Revenue integration
 
@@ -120,7 +121,8 @@ Limits: `GIG_LIMITS`, `VENUE_LIMITS`, `CONTACT_LIMITS` (3,000 gigs, 1,000 venues
 ## 7. Shared UI (reused by later phases)
 
 - `src/components/ui/MonthCalendar.tsx`: generic month grid and phone agenda. Takes `CalendarEvent`s (date, label, detail, href, dot class, muted). Grid helpers are in `src/lib/calendar.ts` (`parseMonth`, `monthGrid`). Social's content calendar (Phase 7) will use it.
-- `src/components/ui/KanbanBoard.tsx`: generic board with drag-and-drop and a move menu on each card. Direct Promotion campaigns (Phase 6) will use it.
+- `src/components/ui/KanbanBoard.tsx`: generic board with drag-and-drop and a move menu on each card. Direct Promotion campaigns (Phase 6) use it with `scroll` (fixed-width columns that scroll sideways at every size).
+- `src/components/ui/ToneChip.tsx` (Phase 6): the status chip styles, now shared by `GigStatusChip` and Direct Promotion's `StageChip`.
 
 ## 8. Code map
 
@@ -154,7 +156,7 @@ Limits: `GIG_LIMITS`, `VENUE_LIMITS`, `CONTACT_LIMITS` (3,000 gigs, 1,000 venues
 
 - Not tested against a live database or the Anthropic API. Needs the migration: `npm run db:migrate -- --name gigs`.
 - "Promote this gig" goes to the Band Manager until the Social post generator exists (Phase 7).
-- Pitches aren't sent or tracked from the app yet (Phase 6). Contacts have no page of their own yet (Phase 6 CRM).
+- Pitches are sent and tracked in Direct Promotion (Phase 6) once saved there; the pitch dialog itself doesn't send.
 - Times are plain venue-local text; there are no time zones, so there's no calendar export (ICS) or reminders yet.
 - No multi-band bills (other acts on the bill), setlists, advancing checklists, or ticketing-platform imports.
 - Ticket prices in another currency are left out of "Use my numbers" ticket price.

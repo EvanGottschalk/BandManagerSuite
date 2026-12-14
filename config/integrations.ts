@@ -57,13 +57,18 @@ export const INNGEST_ROUTE = '/api/inngest';
 
 export const JOB_EVENTS = {
   spotifySyncBand: 'music/spotify.sync-band',
+  outreachSendMessage: 'outreach/message.send', // One scheduled email that is due
 } as const;
 
 export const JOB_SCHEDULES = {
   spotifyDailySync: 'TZ=UTC 0 6 * * *', // Every day at 06:00 UTC
+  outreachScheduledSends: '*/10 * * * *', // Every 10 minutes: send scheduled outreach emails that are due
 } as const;
 
 export const JOB_LIMITS = {
   spotifySyncConcurrency: 2, // Bands synced at the same time
   spotifySyncRetries: 2,
+  outreachDueBatch: 200, // Scheduled emails picked up per run
+  outreachSendConcurrency: 5,
+  outreachSendRetries: 2,
 } as const;

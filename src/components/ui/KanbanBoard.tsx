@@ -22,6 +22,7 @@ export function KanbanBoard<T extends { id: string }>({
   onMove,
   readOnly,
   label,
+  scroll = false,
 }: {
   columns: readonly KanbanColumn[];
   items: readonly T[];
@@ -33,6 +34,7 @@ export function KanbanBoard<T extends { id: string }>({
   onMove: (itemId: string, column: string) => void;
   readOnly: boolean;
   label: string;
+  scroll?: boolean; // Keep fixed-width columns that scroll sideways at every size (many columns)
 }) {
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -42,8 +44,11 @@ export function KanbanBoard<T extends { id: string }>({
     <div
       role="region"
       aria-label={label}
-      className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 lg:grid lg:snap-none lg:overflow-visible"
-      style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}
+      className={cn(
+        '-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0',
+        !scroll && 'lg:grid lg:snap-none lg:overflow-visible',
+      )}
+      style={scroll ? undefined : { gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}
     >
       {columns.map((column) => {
         const cards = items.filter((i) => columnOf(i) === column.id);
@@ -65,7 +70,8 @@ export function KanbanBoard<T extends { id: string }>({
               if (id && columnOf(items.find((i) => i.id === id)!) !== column.id) onMove(id, column.id);
             }}
             className={cn(
-              'flex w-72 shrink-0 snap-start flex-col gap-2 rounded-card border border-line bg-surface p-3 lg:w-auto',
+              'flex w-72 shrink-0 snap-start flex-col gap-2 rounded-card border border-line bg-surface p-3',
+              !scroll && 'lg:w-auto',
               over === column.id && 'border-purple bg-purple-soft',
             )}
           >

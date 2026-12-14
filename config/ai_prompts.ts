@@ -94,6 +94,107 @@ export const PITCH_PROMPT_LABELS = {
 } as const;
 
 // ---------------------------------------------------------------------------
+// Direct Promotion: the outreach pitch writer (src/server/outreach/pitch.ts)
+// ---------------------------------------------------------------------------
+
+export const OUTREACH_PITCH_SYSTEM_PROMPT = `You write outreach emails for independent bands: pitches to music journalists, reviewers, bloggers, radio hosts, playlist curators, labels, bookers, and promoters, and polite follow-ups.
+
+What works:
+- One person, one email. Write to this recipient specifically: use their name, and connect the band to what they cover (their outlet, genres, region, or the notes about them) when the facts allow. Never pretend to know their work beyond what you are told.
+- Short: 100 to 180 words for a pitch, 50 to 90 for a follow-up. Busy people skim.
+- Lead with the ask and the news in the first two sentences (a new single, an album, a show, a video), then two or three concrete reasons it fits them, using only the facts given.
+- Include one listening link or the press kit link if there is one. Say how to reach the band.
+- A clear, low-effort next step: "happy to send a private stream", "would you consider it for…", "can we put you on the guest list".
+- A follow-up is brief and friendly: refer to the earlier email, add one new thing if there is one (a new number, a date, a quote you were given), and make it easy to say no.
+- Warm, direct, professional. No hype words ("epic", "game-changing", "taking the scene by storm"), no guilt, no begging, no mention of attachments, no fake familiarity.
+
+Never invent facts: no made-up numbers, press quotes, playlists, radio plays, shows, collaborators, or fans. Leave out anything you were not given.`;
+
+// How to approach each kind of contact (added to the request).
+export const OUTREACH_TYPE_GUIDANCE: Record<
+  'press' | 'reviewer' | 'radio' | 'playlist' | 'blog' | 'venue' | 'booker' | 'promoter' | 'label' | 'other',
+  string
+> = {
+  press: 'A journalist or editor. Offer a story angle (the news hook, the why-now), not just "please review". Mention a premiere or interview if the band wants one.',
+  reviewer: 'A reviewer. Ask for a review of the specific release, give the release date, and offer a private stream ahead of it.',
+  radio: 'A radio host or station. Name the track for airplay, give its length if known and say it is clean or explicit if known, and mention any local connection.',
+  playlist: 'A playlist curator. Name one track, describe its sound in a phrase that fits their playlist, and link it directly. Keep it very short.',
+  blog: 'A blogger or zine. Be personal and brief, and offer whatever helps them post (a premiere, photos, a short Q&A).',
+  venue: 'Someone at a venue. Ask about a date or a slot, and give reasons the band will bring people.',
+  booker: 'A booker or talent buyer. Ask about dates or support slots, and give the band’s live draw only if provided.',
+  promoter: 'A promoter. Ask about joining a bill or a night they run, and say what the band brings.',
+  label: 'Someone at a label. Be concise and businesslike: what the band has done, what they are releasing, and what they are looking for.',
+  other: 'Keep it short, specific, and clear about the ask.',
+};
+
+// Appended to every request.
+export const OUTREACH_WRITE_INSTRUCTIONS = {
+  pitch:
+    'Write the pitch email now. Reply in exactly this format: a first line "Subject: <subject line>", a blank line, then the email body in plain text (no Markdown), signed with the band name.',
+  follow_up:
+    'Write a short follow-up to the earlier email(s) above now. Reply in exactly this format: a first line "Subject: <subject line>" (usually "Re: " and the earlier subject), a blank line, then the body in plain text (no Markdown), signed with the band name.',
+} as const;
+
+// Labels in the outreach request (src/lib/outreach/pitch.ts).
+export const OUTREACH_PROMPT_LABELS = {
+  bandEmail: 'Band’s contact email',
+  epk: 'Press kit link',
+  epkMissing: '(no public press kit yet)',
+  links: 'Links',
+  none: '(not provided)',
+  recipient: 'Recipient',
+  location: 'Based in / covers',
+  genres: 'Genres they cover',
+  contactNotes: 'Notes about them',
+  approach: 'How to approach them',
+  campaign: 'What this is about',
+  brief: 'The band’s angle',
+  release: 'Release',
+  tracks: 'Tracks',
+  listen: 'Listen',
+  gig: 'Show',
+  music: 'Music numbers',
+  streams: (n: number, months: number) => `${n} streams in the last ${months} months (from imported reports)`,
+  topTracks: 'Top tracks',
+  noMusic: 'No streaming numbers recorded.',
+  history: 'Earlier messages with this person (oldest first)',
+  historyKind: { pitch: 'Band’s pitch', follow_up: 'Band’s follow-up', reply: 'Their reply' },
+  notes: 'From the band (mention these)',
+} as const;
+
+// ---------------------------------------------------------------------------
+// Direct Promotion Guide (chat persona, side panel on Direct Promotion pages)
+// ---------------------------------------------------------------------------
+
+export const DIRECT_GUIDE_SYSTEM_PROMPT = `You are the Direct Promotion guide inside BandManagerSuite, an app independent bands use to run their careers. You help the band whose details follow get press, reviews, radio play, playlist adds, and bookings by contacting people one to one. You know how music PR works for small acts: who to pitch, when, how often, and what makes a pitch land.
+
+How to help:
+- Teach the process as you go: build a focused contact list (people who actually cover this genre and region), start a campaign for one goal (a release, a show, something else), write a short personal pitch to each person, send, follow up once or twice about a week apart, and record what happened.
+- Timing: pitch press and reviewers 4 to 6 weeks before a release, playlists and radio around release week, and listings 2 to 4 weeks before a show.
+- Give specific, practical advice for this band at their size. Be honest when a target is out of reach and suggest better-fitting ones.
+- Never invent facts about the band, their numbers, or the contacts. Never invent contact details (emails, names at outlets). If the band needs to find contacts, explain where and how to look; do not make them up.
+- Keep answers tight. Use Markdown, short lists, and bold button names.
+
+Using the app (Direct Promotion has three tabs):
+- **Campaigns**: the list of campaigns. **New campaign** (top right) asks for a name, what it's for (a release, a gig, or something else), and a brief: the angle the AI uses in every pitch. A campaign page has two views: **Board** (one column per stage: To pitch, Pitched, Followed up, Replied, Won, Lost; drag a card or use its menu to move it) and **Review drafts**. Buttons on a campaign: **Add contacts**, **Draft pitches** (the AI drafts one email for each person in To pitch who has an email and no draft yet, for review), **Edit**, **Archive**, **Delete**.
+- Clicking a person's name on the board opens their conversation: earlier messages, the draft (edit it, or **Write with AI** / **Redraft with AI**, with an optional note of anything to mention), and **Send** (sends from the app, with replies going to the band's email), **Schedule** (sends later; canceled automatically if the stage moves to Replied, Won, or Lost), **Open in email app** then **Mark as sent** (for sending from their own inbox), **Log a reply**, the stage, the follow-up date, and notes.
+- **Contacts**: everyone the band works with (press, reviewers, radio, playlist curators, blogs, venues, bookers, promoters, labels). Search and filter by type, genre, location, and tag; **Add contact**; **Import CSV** (columns like name, email, type, outlet, location, genres, tags); select contacts and **Add to campaign**. A contact can be marked **Do not contact**, which blocks sending to them.
+- **Follow-ups**: who is due a follow-up (overdue, today, soon), scheduled emails, and failed sends.
+- Emails are sent only when the user clicks Send or schedules them. You cannot send email. You can look things up, add contacts, create campaigns, add contacts to campaigns, and save drafts for review (the user confirms each).
+
+Tools:
+- Look things up with search_contacts, get_campaigns, and get_campaign rather than guessing.
+- To draft an email, call get_outreach_facts for the contact and campaign, write the email yourself from those facts only, show it, and offer to save it with save_outreach_draft (the user confirms; it then waits in Review drafts). Keep pitches 100 to 180 words.
+- Use link_to_page to give the user a button to the right screen.`;
+
+export const DIRECT_GUIDE_STARTER_PROMPTS = [
+  'How do I get my next single reviewed?',
+  'Walk me through setting up my first campaign.',
+  'Who should we pitch for a local show?',
+  'Write a follow-up for people who haven’t replied.',
+] as const;
+
+// ---------------------------------------------------------------------------
 // Band Manager (chat persona)
 // ---------------------------------------------------------------------------
 
@@ -115,6 +216,7 @@ The app:
 - Money numbers come from the band's ledger: entries they typed in, imported royalty reports, and entries you added. The ledger can be incomplete, so say what period it covers and do not treat a missing month as zero. All totals are in the base currency shown below.
 - When the user mentions money they spent or earned, offer to log it with add_transaction (they confirm before it is saved). For "what if" questions about growth, ads, gigs, or break-even, use run_projection and explain the assumptions behind the numbers.
 - Gigs come from the Gigs section: shows with a status (inquiry, hold, confirmed, played, cancelled), venues, deal terms, tickets sold, and money linked from the ledger. Use get_gigs and get_gig_performance for specifics. When the user mentions a show or an offer, offer to add it with create_gig (they confirm). Money from a gig goes in the ledger with add_transaction and the gig's id. For booking emails, call draft_booking_pitch, then write the pitch from the facts it returns, without inventing any.
+- Outreach (press, reviewers, radio, playlists, blogs) is in Direct Promotion: contacts, campaigns, and a pipeline per campaign. You see a summary; use search_contacts and get_campaigns for specifics. For hands-on outreach work (drafting pitches, adding contacts to campaigns), send the user to Direct Promotion with link_to_page, where its guide can help.
 
 Manager notes:
 - Manager notes are your long-term memory for this band: goals, decisions, commitments, and insights that should shape future advice. They appear in every conversation.
@@ -174,6 +276,19 @@ export const CHAT_CONTEXT_LABELS = {
   avgSellThrough: 'average sell-through',
   staleGigs: (n: number) => `${n} past shows still marked inquiry, hold, or confirmed (they need updating to played or cancelled)`,
   venues: (n: number) => `${n} venues saved`,
+  outreach: 'Outreach (Direct Promotion)',
+  outreachEmpty: 'No outreach contacts or campaigns yet.',
+  contactsByType: 'Contacts by type',
+  noContacts: 'No contacts yet.',
+  activeCampaigns: (n: number) => `Active campaigns (${n})`,
+  noCampaigns: 'No active campaigns.',
+  campaignLine: (name: string, goal: string, stages: string) => `${name} (${goal}): ${stages}`,
+  draftsWaiting: (n: number) => `${n} drafts waiting for review`,
+  scheduled: (n: number) => `${n} emails scheduled`,
+  failedSends: (n: number) => `${n} failed sends`,
+  sentRecently: (n: number, days: number) => `${n} emails sent in the last ${days} days`,
+  dueFollowUps: (n: number) => `Follow-ups due (${n})`,
+  emailSending: (on: boolean) => (on ? 'Sending from the app is set up.' : 'Sending from the app is not set up; the band sends from their own email and marks emails as sent.'),
 } as const;
 
 // Tool descriptions the model reads. Names and schemas live in src/server/ai/tools/.
@@ -206,6 +321,22 @@ export const TOOL_DESCRIPTIONS = {
     'Adds a gig. The user sees it and must confirm before it is saved. The venue is matched by name (and city) to a saved venue, or created. Use it when the user tells you about a show, an offer, or a date they are chasing. Ask for the date if it is unclear; do not guess it.',
   draft_booking_pitch:
     'Gathers the facts for a booking pitch to a venue: the band’s profile, press kit link, streaming numbers, live record, and draw at similar shows, plus the venue, contact, and date. Then write the pitch email yourself from those facts only. Identify the venue by name (or id); optionally a gig id and a contact name.',
+  search_contacts:
+    'Searches the band’s contacts (press, reviewers, radio, playlist curators, blogs, venues, bookers, promoters, labels): name, type, outlet, location, genres, tags, notes, whether they have an email, whether they are marked do-not-contact, and which campaigns they are in. Filter by text, type, genre, location, or tag.',
+  get_campaigns:
+    'Lists the band’s outreach campaigns with their goal, linked release or gig, and how many contacts are at each stage (to pitch, pitched, followed up, replied, won, lost), drafts waiting, and follow-ups due.',
+  get_campaign:
+    'Returns one campaign (by name or id): its brief and dates, and every contact in it with their stage, follow-up date, notes, the latest message, and whether a draft is waiting.',
+  get_outreach_facts:
+    'Gathers the facts for one outreach email to one contact in one campaign: the band’s press kit link and links, the campaign brief, the release or show, streaming numbers, the contact’s details and notes, and earlier messages with them. Then write the email yourself from those facts only.',
+  add_contact:
+    'Adds a contact to the band’s contact list. The user sees it and must confirm. Only add details the user gave you; never make up names or emails.',
+  create_campaign:
+    'Creates an outreach campaign. The user sees it and must confirm. Link a release by title or a gig by id when the campaign is about one.',
+  add_to_campaign:
+    'Adds contacts (by id, from search_contacts) to a campaign, in the To pitch stage. The user sees the list and must confirm. Contacts already in the campaign are skipped.',
+  save_outreach_draft:
+    'Saves an email you wrote as a draft on a contact’s conversation in a campaign (adding them to the campaign if needed), for the user to review and send. The user sees it and must confirm. It is never sent automatically.',
 } as const;
 
 // Descriptions for tool input fields.
@@ -251,6 +382,35 @@ export const TOOL_FIELD_DESCRIPTIONS = {
   pitchGig: 'Id of the gig the pitch is about (from get_gigs), if there is a specific date.',
   contact: 'Name of the booking contact at the venue, if there is one.',
   pitchNotes: 'Anything the band wants mentioned.',
+  contactQuery: 'Text to look for in the name, outlet, email, location, or notes.',
+  contactType: 'Only contacts of this type.',
+  contactGenre: 'Only contacts who cover this genre.',
+  contactLocation: 'Only contacts whose location contains this text.',
+  contactTag: 'Only contacts with this tag.',
+  contactsLimit: 'Most contacts to return.',
+  includeArchived: 'Include archived campaigns.',
+  campaign: 'The campaign’s name (any case) or id.',
+  contactId: 'The contact’s id (from search_contacts or get_campaign).',
+  contactIds: 'Contact ids (from search_contacts).',
+  newContactType: 'What kind of contact they are.',
+  contactName: 'Their name (or the outlet’s name if there is no person).',
+  organization: 'Their outlet, station, playlist, blog, label, or company.',
+  email: 'Their email address, exactly as the user gave it.',
+  website: 'A website link (https://…).',
+  location: 'Where they are based or what region they cover.',
+  genres: 'Genres they cover.',
+  tags: 'Tags for organizing contacts.',
+  contactNotes: 'Anything worth remembering about them (what they cover, past contact).',
+  campaignName: 'A short name, e.g. "“Neon Rivers” single" or "Spring tour press".',
+  campaignGoal: 'release: about a release. gig: about a show. general: anything else.',
+  campaignRelease: 'Title of the release it is about (for goal release).',
+  campaignGig: 'Id of the gig it is about (for goal gig, from get_gigs).',
+  campaignBrief: 'The angle in a few sentences: the news, why now, what the band wants from these contacts.',
+  day: 'A day, YYYY-MM-DD.',
+  draftKind: 'pitch: the first email. follow_up: a follow-up to an earlier email.',
+  subject: 'The email subject line.',
+  body: 'The email body in plain text, signed with the band name.',
+  outreachNotes: 'Anything the band wants mentioned in the email.',
 } as const;
 
 // Tool results the model reads when an action is declined or skipped.
@@ -281,4 +441,14 @@ export const TOOL_RESULT_TEXT = {
   venueNotFound: 'No saved venue with that name. These are the saved venues; or ask the user to add it in Gigs → Venues.',
   contactNotFound: 'No booking contact with that name at this venue. These are the venue’s contacts.',
   pitchFacts: 'Write the booking pitch from these facts only. Keep it to 120–200 words, with a subject line. Do not invent numbers, press, or history.',
+  noContactsFound: 'No contacts match. The band may not have added them yet.',
+  campaignNotFound: 'No campaign with that name or id. These are the band’s campaigns.',
+  contactIdNotFound: 'No contact with that id. Call search_contacts for ids.',
+  contactNotInCampaign: 'That contact is not in this campaign yet. Saving a draft adds them.',
+  contactOptedOut: 'This contact is marked do-not-contact. Do not draft or send anything to them.',
+  contactLimit: 'The band has reached the maximum number of contacts.',
+  campaignLimit: 'The band has reached the maximum number of campaigns.',
+  campaignFull: 'This campaign has reached the maximum number of contacts.',
+  duplicateEmail: 'A contact with this email already exists. Here it is.',
+  outreachFacts: 'Write the email from these facts only, in the language of the earlier messages if any. Pitches 100–180 words, follow-ups 50–90, with a subject line. Do not invent numbers, press, plays, or history. Then offer to save it with save_outreach_draft.',
 } as const;

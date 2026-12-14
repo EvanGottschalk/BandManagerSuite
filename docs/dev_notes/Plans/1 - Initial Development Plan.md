@@ -1,7 +1,7 @@
 # 1 - Initial Development Plan
 
-**Status:** Phases 0–5 built (2026-12-08 to 2026-12-12). None has been tested against a live database yet (see the open items under each phase). Phase 6 is next.
-**Created:** 2026-12-07 · **Updated:** 2026-12-12
+**Status:** Phases 0–6 built (2026-12-08 to 2026-12-14). None has been tested against a live database yet (see the open items under each phase). Phase 7 is next.
+**Created:** 2026-12-07 · **Updated:** 2026-12-14
 **Source:** `docs/dev_notes/App Initial Description.md`
 
 ---
@@ -259,7 +259,20 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - **Cross-links:** "Promote this gig" opens the Social generator with the gig preloaded, and gigs feed the Projections tool's "gigs per month" defaults from history.
 - Band Manager tools: `get_gigs`, `create_gig`, `draft_booking_pitch`, `get_gig_performance`.
 
-### Phase 6: Direct Promotion
+### Phase 6: Direct Promotion ✅ (built 2026-12-14)
+
+> **Where the build differs from this plan** (see `Features/7 - Direct Promotion (Contacts, Campaigns, AI Pitches, Sending, Guide).md`):
+> - Tabs: Campaigns (`/promotion/direct`), Contacts, Follow-ups; plus a page for each campaign and contact, and Contacts → Import CSV.
+> - **Sending is through Resend only.** It is on when `OUTREACH_FROM_EMAIL` (an address on a domain verified in Resend) and a Resend key (`OUTREACH_RESEND_KEY`, or the sign-in key `AUTH_RESEND_KEY`) are set. Emails go out from the band's name; Reply-To and a BCC copy go to the band's profile contact email, which is required to send. The cap is 50 emails per band per day. **Gmail (OAuth) is deferred** (Google's sensitive-scope review, plus encrypted token storage in Phase 9). Without sending set up, every email can be opened in the user's mail app and marked as sent.
+> - **Replies are logged by hand** ("Log a reply"). Detecting replies automatically needs inbound email (Future list).
+> - **The AI never sends email.** Chat tools save drafts (after the user confirms); sending is always the user's click or schedule.
+> - Follow-up reminders are a date on each conversation, set automatically when an email goes out (7 days after a pitch, 10 after a follow-up, none after 2 follow-ups). Scheduled sends run from an Inngest cron every 10 minutes and are canceled if the person replies, the stage closes, or they're marked do-not-contact.
+> - Batch drafting writes one AI email at a time, with progress and a stop button; each draft is then reviewed in the campaign's Review drafts view.
+> - One `Contact` model is shared with Gigs: venue booking contacts appear in the CRM. Contacts gained genres, location, and a do-not-contact flag. Duplicate emails are refused in app code.
+> - **Booking pitches from Gigs can be saved to Direct Promotion** (a "Booking: …" campaign for the gig or venue) to be sent and followed up there. Release and gig pages have "Start a press campaign".
+> - The guide chat is a reusable side panel (docked from `lg` up, a sheet on smaller screens) for Phase 7's Social guide too.
+> - **Open item:** not tested against a live database, the Anthropic API, or Resend. Run `npm run db:migrate -- --name direct_promotion`. Typecheck, lint, 155 unit tests, production build, and a route smoke test pass.
+
 - Contacts CRM: add, import (CSV), tag, filter by type, genre fit, and region.
 - Campaigns: tied to a release, gig, or goal, with a pipeline board (Kanban): To pitch → Pitched → Followed up → Replied → Won/Lost.
 - AI pitch writer: personalized pitch per contact using the profile, release, EPK link, and the contact's notes. Supports batch drafting with per-email review.
@@ -315,4 +328,5 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - ✅ `Features/4 - Music Manager (Catalog, Stats, CSV Import, Spotify).md` (Phase 3)
 - ✅ `Features/5 - Costs & Revenue (Ledger, Overview, Projections).md` (Phase 4)
 - ✅ `Features/6 - Gigs (Shows, Calendar, Pipeline, Venues, Booking Pitches).md` (Phase 5)
+- ✅ `Features/7 - Direct Promotion (Contacts, Campaigns, AI Pitches, Sending, Guide).md` (Phase 6)
 - ⏳ More `Features/*.md` files as each feature is built

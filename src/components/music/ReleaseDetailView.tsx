@@ -1,10 +1,10 @@
 'use client';
 
-import { ArrowLeft, ExternalLink, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Pencil, Send, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { MUSIC_COPY, RELEASE_COPY, TRACK_COPY } from '@config/copy';
+import { MUSIC_COPY, OUTREACH_COPY, RELEASE_COPY, TRACK_COPY } from '@config/copy';
 import {
   COMPARE_MAX_TRACKS,
   COMPARE_PARAM_SEPARATOR,
@@ -20,6 +20,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Notice } from '@/components/ui/Notice';
 import { formatDay } from '@/lib/format';
 import type { ChartSeries } from '@/lib/music/chartData';
+import { newCampaignHref } from '@/lib/outreach/outreach';
 import { deleteReleaseAction } from '@/server/music/actions';
 import type { ImageAssetOption, ReleaseDetail } from '@/server/music/queries';
 import { Artwork } from './Artwork';
@@ -126,6 +127,10 @@ export function ReleaseDetailView({
                   <Pencil size={ICON_SIZE.button} />
                   {RELEASE_COPY.edit}
                 </Button>
+                <Link href={newCampaignHref('release', release.id)} className={buttonClasses('ghost', 'sm')}>
+                  <Send size={ICON_SIZE.button} />
+                  {OUTREACH_COPY.startCampaign}
+                </Link>
                 {confirming ? (
                   <Button variant="danger" size="sm" onClick={remove} onBlur={() => setConfirming(false)} disabled={pending} autoFocus>
                     {RELEASE_COPY.confirmRemove(release.trackCount)}

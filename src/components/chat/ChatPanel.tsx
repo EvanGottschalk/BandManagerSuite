@@ -26,6 +26,8 @@ export type ChatPanelProps = {
   placeholder: string;
   empty: { title: string; body: string; starterHeading: string; starters: readonly string[] };
   initialDraft?: string; // Text placed in the message box when the panel opens
+  onTurnEnd?: (threadId: string | null) => void; // Side-panel chats reload themselves (see useChatStream)
+  compact?: boolean; // Narrow layout for side panels
 };
 
 /**
@@ -43,6 +45,7 @@ export function ChatPanel(props: ChatPanelProps) {
     lastRowId,
     threadHref: props.threadHref,
     onRestoreText: setDraft,
+    onTurnEnd: props.onTurnEnd,
   });
 
   const items = useMemo(() => mergeItems(props.items, lastRowId, live), [props.items, lastRowId, live]);
@@ -96,7 +99,7 @@ export function ChatPanel(props: ChatPanelProps) {
       >
         <div className="mx-auto flex max-w-3xl flex-col gap-6">
           {items.length === 0 && !streaming ? (
-            <EmptyChat {...props.empty} disabled={!canWrite} onPick={submit} />
+            <EmptyChat {...props.empty} disabled={!canWrite} onPick={submit} compact={props.compact} />
           ) : (
             items.map((item) =>
               item.kind === 'user' ? (
@@ -190,20 +193,21 @@ function EmptyChat({
   starters,
   disabled,
   onPick,
-}: ChatPanelProps['empty'] & { disabled: boolean; onPick: (text: string) => void }) {
+  compact = false,
+}: ChatPanelProps['empty'] & { disabled: boolean; onPick: (text: string) => void; compact?: boolean }) {
   return (
-    <div className="flex flex-col items-center gap-6 py-8 text-center sm:py-16">
+    <div className={cn('flex flex-col items-center gap-6 text-center', compact ? 'py-6' : 'py-8 sm:py-16')}>
       <span className="inline-flex size-12 items-center justify-center rounded-full bg-purple-soft text-purple">
         <Sparkles size={ICON_SIZE.nav} />
       </span>
       <div className="max-w-md">
-        <h2 className="text-2xl font-semibold italic tracking-tight">{title}</h2>
-        <p className="mt-2 text-fg-muted">{body}</p>
+        <h2 className={cn('font-semibold italic tracking-tight', compact ? 'text-xl' : 'text-2xl')}>{title}</h2>
+        <p className={cn('mt-2 text-fg-muted', compact && 'text-sm')}>{body}</p>
       </div>
       {!disabled && (
         <div className="flex w-full max-w-xl flex-col gap-2">
           <p className="text-xs font-medium tracking-wide text-fg-subtle uppercase">{starterHeading}</p>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className={cn('grid gap-2', !compact && 'sm:grid-cols-2')}>
             {starters.map((s) => (
               <button
                 key={s}

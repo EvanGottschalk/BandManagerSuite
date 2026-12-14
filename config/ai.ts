@@ -13,6 +13,7 @@ export const AI_FALLBACKS = 'default';
 export const AI_TASKS = {
   bio: { effort: 'medium', maxTokens: 16000 },
   pitch: { effort: 'medium', maxTokens: 16000 },
+  outreach: { effort: 'medium', maxTokens: 16000 }, // Direct Promotion pitch writer
   chat: { effort: 'high', maxTokens: 32000 },
 } as const;
 
@@ -93,6 +94,12 @@ export const AI_CONTEXT_LIMITS = {
   gigMonthsDefault: 12, // Period for get_gig_performance and the context's "played" count
   gigMonthsMax: 60,
   venuesListed: 20, // Venue names returned when a venue isn't found
+  contactsDefault: 25, // Contacts returned by search_contacts when the model gives no limit
+  contactsMax: 100,
+  contactNotesChars: 300, // Contact notes per row in search results
+  campaignsListed: 30, // Campaigns returned by get_campaigns (and names listed when one isn't found)
+  campaignThreads: 200, // Contacts returned by get_campaign
+  messagePreviewChars: 400, // Latest message per contact in get_campaign
 } as const;
 
 // Manager notes (the Band Manager's memory). Kinds match the ManagerNoteKind enum in prisma/schema.prisma.

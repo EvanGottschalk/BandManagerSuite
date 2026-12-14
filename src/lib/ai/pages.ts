@@ -2,6 +2,7 @@ import { PROFILE_TABS } from '@config/band_profile';
 import { FINANCE_TABS } from '@config/finance';
 import { GIGS_TABS } from '@config/gigs';
 import { MUSIC_TABS } from '@config/music';
+import { DIRECT_TABS } from '@config/outreach';
 import { BUILT_THROUGH_PHASE, NAV_SECTIONS, PAGE_LABEL_SEPARATOR, type NavSectionId } from '@config/navigation';
 
 export type AppPage = { id: string; label: string; href: string };
@@ -15,6 +16,7 @@ const SECTION_TABS: { section: NavSectionId; tabs: readonly { id: string; label:
   { section: 'music', tabs: MUSIC_TABS },
   { section: 'gigs', tabs: GIGS_TABS },
   { section: 'finance', tabs: FINANCE_TABS },
+  { section: 'direct', tabs: DIRECT_TABS },
 ];
 
 /** Pages the AI may link to with link_to_page: built sections plus their sub-page tabs. */

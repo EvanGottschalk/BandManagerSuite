@@ -59,7 +59,9 @@ The client (`useChatStream`) shows a **live copy** of the turn while it streams,
 
 ## 4. Context and tools
 
-**Context** (`src/server/ai/chat/context.ts`), as the second system block: today's date; the full profile (bios, influences, goals, contact email, links, EPK status, completeness and missing items) and lineup; media counts per kind (and how many are in the press kit); the 40 most recent manager notes; the pages the AI may link to; and the sections that are "coming soon" (so it doesn't pretend to have gig, music, or money data). Personas choose slices: `profile`, `media`, `catalog` (Phase 3: catalog counts, recent releases, 12-month totals, top tracks), `gigs` (Phase 5: upcoming gigs with ids, pipeline counts, recent turnout, gigs needing an update, venue count), `finance` (Phase 4: ledger totals, biggest costs, saved scenarios, category ids), `notes`, `app`. A new chat can open with a pre-filled message (`/manager?prompt=`).
+**Context** (`src/server/ai/chat/context.ts`), as the second system block: today's date; the full profile (bios, influences, goals, contact email, links, EPK status, completeness and missing items) and lineup; media counts per kind (and how many are in the press kit); the 40 most recent manager notes; the pages the AI may link to; and the sections that are "coming soon" (so it doesn't pretend to have gig, music, or money data). Personas choose slices: `profile`, `media`, `catalog` (Phase 3: catalog counts, recent releases, 12-month totals, top tracks), `gigs` (Phase 5: upcoming gigs with ids, pipeline counts, recent turnout, gigs needing an update, venue count), `finance` (Phase 4: ledger totals, biggest costs, saved scenarios, category ids), `outreach` (Phase 6: contacts by type, active campaigns with stage counts, drafts/scheduled/failed, emails sent in 30 days, follow-ups due, whether sending is set up), `notes`, `app`. A new chat can open with a pre-filled message (`/manager?prompt=`).
+
+**Personas** (`src/server/ai/chat/personas.ts`): `band_manager` (this page) and, since Phase 6, `direct_promo`, the Direct Promotion guide in a side panel (see `Features/7 - Direct Promotion …`). Both use the same engine, storage, and tool cards. The side panel reloads its own messages after each reply (`onTurnEnd` on `ChatPanel` / `useChatStream`) instead of navigating.
 
 **Tools** (`src/server/ai/tools/`):
 
@@ -79,6 +81,10 @@ The client (`useChatStream`) shows a **live copy** of the turn while it streams,
 | `get_gig_performance` | read | How played shows went: frequency, attendance, sell-through, money, top venues (Phase 5) |
 | `draft_booking_pitch` | read | Gathers the facts for a booking pitch to a venue (stats, live draw at similar venues, EPK link); the AI writes the email (Phase 5) |
 | `create_gig` | write | Adds a gig (finding or creating the venue by name) after the user confirms; the card links to it (Phase 5) |
+| `search_contacts` | read | Contacts by text, type, genre, location, or tag, with their campaigns and stages (Phase 6; see `Features/7 - Direct Promotion (Contacts, Campaigns, AI Pitches, Sending, Guide).md`) |
+| `get_campaigns` | read | Outreach campaigns with stage counts, drafts, and follow-ups due (Phase 6) |
+
+The Direct Promotion guide also has `get_campaign`, `get_outreach_facts`, `add_contact`, `create_campaign`, `add_to_campaign`, and `save_outreach_draft` (Phase 6). No tool sends email.
 
 Each tool's input is a zod schema, sent to the API as JSON Schema and validated again before the handler runs. Tool descriptions the model reads are in `config/ai_prompts.ts` (`TOOL_DESCRIPTIONS`, `TOOL_FIELD_DESCRIPTIONS`, `TOOL_RESULT_TEXT`). Later phases add tools to the registry and list them in the persona.
 
@@ -94,7 +100,7 @@ Each tool's input is a zod schema, sent to the API as JSON Schema and validated 
 - Config: `config/ai.ts`, `config/ai_prompts.ts` (persona, starters, context labels, tool text), `config/copy.ts` (`CHAT_COPY`, `TOOL_CARD_COPY`, `MANAGER_COPY`, `NOTES_COPY`, `AI_USAGE_COPY`), `config/ui_config.ts` (`CHAT_UI`, `FULL_HEIGHT_PAGE_CLASSES`), `config/navigation.ts` (`BUILT_THROUGH_PHASE`).
 - Server: `src/server/ai/usage.ts`, `src/server/ai/tools/*`, `src/server/ai/chat/*`, `src/server/notes/*`, `src/app/api/ai/chat/route.ts`.
 - Shared: `src/lib/ai/chat.ts` (types, NDJSON parser), `src/lib/ai/liveTurn.ts`, `src/lib/ai/pages.ts`.
-- UI: `src/components/chat/*` (ChatPanel, ToolCard, Markdown, useChatStream), `src/components/manager/*` (ManagerWorkspace, ThreadList, NotesPanel, UsageMeter), `src/app/(app)/manager/page.tsx`, `src/app/(app)/manager/[threadId]/page.tsx`.
+- UI: `src/components/chat/*` (ChatPanel, ToolCard, Markdown, useChatStream, GuidePanel), `src/components/manager/*` (ManagerWorkspace, ThreadList, NotesPanel, UsageMeter), `src/app/(app)/manager/page.tsx`, `src/app/(app)/manager/[threadId]/page.tsx`.
 - Tests: `tests/chat.test.ts` (history, live turn, budget, tools, context, request validation).
 
 ## 7. Known gaps

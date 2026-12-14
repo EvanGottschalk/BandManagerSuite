@@ -16,12 +16,14 @@ export function Modal({
   title,
   description,
   children,
+  wide = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: ReactNode;
   description?: ReactNode;
   children: ReactNode;
+  wide?: boolean; // For long content (an email conversation, a review queue)
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -33,8 +35,9 @@ export function Modal({
           className={
             'fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto rounded-t-card border-t border-line bg-surface ' +
             'px-5 pt-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] ' +
-            'sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 ' +
-            'sm:rounded-card sm:border sm:p-6'
+            'sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 ' +
+            'sm:rounded-card sm:border sm:p-6 ' +
+            (wide ? 'sm:max-w-2xl' : 'sm:max-w-lg')
           }
         >
           <div className="mb-5 flex items-start justify-between gap-4">
