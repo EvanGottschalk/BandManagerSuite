@@ -2,6 +2,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  NoSuchKey,
   NotFound,
   PutObjectCommand,
   S3Client,
@@ -66,6 +67,19 @@ export function createR2Driver(settings: R2Settings): StorageDriver {
     },
     async delete(key) {
       await client.send(new DeleteObjectCommand({ Bucket, Key: key }));
+    },
+    async openRead(key) {
+      try {
+        const result = await client.send(new GetObjectCommand({ Bucket, Key: key }));
+        if (!result.Body) return null;
+        return { stream: result.Body.transformToWebStream() as ReadableStream<Uint8Array>, sizeBytes: result.ContentLength ?? 0 };
+      } catch (error) {
+        const notFound =
+          error instanceof NoSuchKey ||
+          (error instanceof S3ServiceException && error.$metadata.httpStatusCode === HTTP_NOT_FOUND);
+        if (notFound) return null;
+        throw error;
+      }
     },
   };
 }

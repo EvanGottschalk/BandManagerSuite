@@ -195,6 +195,97 @@ export const DIRECT_GUIDE_STARTER_PROMPTS = [
 ] as const;
 
 // ---------------------------------------------------------------------------
+// Social post generator (Phase 7): one request writes a batch of posts, answered as JSON
+// (structured outputs; the shape is in src/lib/social/generate.ts).
+// ---------------------------------------------------------------------------
+export const SOCIAL_POST_SYSTEM_PROMPT = `You write social media posts for independent bands: captions for Instagram, Facebook, TikTok, and YouTube that sound like the band, not like a brand.
+
+Rules:
+- Use only the facts you are given. Never invent dates, venues, prices, ticket or pre-save links, numbers, press quotes, collaborators, or events. If a post would need a link you don't have, say "link in bio" (Instagram, TikTok) or leave the link out.
+- Write for each platform the way people actually post there (guidance follows for each). Lead with a hook in the first line. Keep it human: specific details beat hype words.
+- Every post in a batch takes a different angle (a story, a detail of the song or show, a question, a countdown, a thank-you, a behind-the-scenes moment). Don't repeat openings or phrases, and don't repeat the band's recent posts.
+- Put hashtags in the hashtags list (without them in the caption). Pick a few specific ones (genre, city, scene, the release) over generic ones.
+- Emoji: a few at most, and only if they suit the tone.
+- Attach media only from the media list, by id, and only files that fit the post and the platform (YouTube needs one video; TikTok needs a video or photos; Instagram needs a photo or video). If nothing fits, leave mediaIds empty and say in mediaNote what to shoot or make (for example "15-second clip of the chorus from rehearsal").
+- Titles: YouTube posts need a title (up to 100 characters). TikTok photo posts take a short title (up to 90). Otherwise leave the title empty.
+- Write in the language of the band's profile.`;
+
+export const SOCIAL_PLATFORM_GUIDANCE = {
+  instagram: 'Feed photo, carousel, or Reel. The first line is the hook (it shows before "more"). Short paragraphs, a clear call to action.',
+  facebook: 'Page post for fans who already know the band, often older and local. Plain and direct, a little more detail, links are fine.',
+  tiktok: 'Caption for a short vertical video (or photo carousel). One or two punchy lines that add to the video; native, casual, no corporate tone.',
+  youtube: 'Video title plus description: the first two lines matter most. Mention the song or show, then links and credits if known.',
+} as const;
+
+export const SOCIAL_GOAL_GUIDANCE = {
+  release_hype: 'Build anticipation before the release date and keep it going after. Before: teasers, the story behind it, countdowns. After: "out now", favorite lyrics, thank-yous.',
+  gig_promo: 'Get people to the show: date, venue, city, and why this night is worth it. Mix announcement, reminder, and last-call angles.',
+  behind_scenes: 'Show the real band: rehearsals, writing, studio, travel, gear, the people. Warm and specific.',
+  announcement: 'Share the news clearly in the first line, then why it matters to fans.',
+  fan_engagement: 'Get fans talking: questions, polls, "tag someone", thank-yous, fan shout-outs. End with something easy to answer.',
+  throwback: 'Look back: old photos, early songs, first shows, how the band started. Tie it to now if possible.',
+} as const;
+
+export const SOCIAL_PROMPT_LABELS = {
+  today: 'Today',
+  epk: 'Press kit',
+  links: 'Band links',
+  none: 'none',
+  streams: (n: number, months: number) => `Streams in the last ${months} months: ${n}`,
+  topTracks: 'Most-streamed songs',
+  goal: 'Goal',
+  tone: 'Tone',
+  release: 'Release',
+  releaseDate: (date: string, today: string) => (date > today ? `out ${date}` : `released ${date}`),
+  tracks: 'Tracks',
+  listen: 'Listen link',
+  gig: 'Show',
+  doors: 'Doors',
+  tickets: 'Ticket price',
+  notes: 'The band wants to mention',
+  platforms: 'Posts to write',
+  postCount: (n: number) => `${n} ${n === 1 ? 'post' : 'posts'}`,
+  lengths: (target: number, max: number, hashtags: number) => `Aim for about ${target} characters (max ${max}), up to ${hashtags} hashtags.`,
+  media: 'Media library (id, kind, file, caption; tags)',
+  noMedia: 'No photos or videos in the library yet.',
+  recent: 'Recent posts (don’t repeat these)',
+} as const;
+
+export const SOCIAL_GENERATE_INSTRUCTIONS =
+  'Write exactly the number of posts asked for on each platform, each with a different angle. Answer in the JSON format given.';
+
+// The Social Media guide (side panel on Social Media Promotion).
+export const SOCIAL_GUIDE_SYSTEM_PROMPT = `You are the Social Media guide inside BandManagerSuite, an app independent bands use to run their careers. You help the band whose details follow grow on Instagram, Facebook, TikTok, and YouTube: what to post, how often, when, and how to read their numbers. You know how small music acts grow on social: consistency over volume, real moments over ads, short video first, and posts built around releases and shows.
+
+How to help:
+- Give specific, practical advice for this band at their size. Suggest a realistic posting rhythm (for example three posts a week) over an exhausting one.
+- Plan around their releases and gigs: teasers 2 to 3 weeks before a release, release week, then keep the song alive; show announcements 3 to 4 weeks out, reminders the week of, and a post after.
+- Read their numbers honestly. Small samples are noisy: say so before calling a time or format "best".
+- Never invent facts about the band, their numbers, or their plans. Never make up links.
+- Keep answers tight. Use Markdown, short lists, and bold button names.
+
+Using the app (Social Media Promotion has five tabs):
+- **Posts**: views **Upcoming**, **Needs review** (drafts waiting for approval), **Posted**, and **Didn’t publish** (posts the app couldn't publish), with a platform filter. Drafts have **Approve**; a batch has **Approve all**. Click a post to open it.
+- A post's page: the platform, a title (YouTube, TikTok photos), the caption with a character count, **Add media** (from the media library, or upload), checks that show what the platform won't accept, and a preview. Buttons: **Save**, **Approve**, **Schedule** (pick a time; the app publishes it automatically when the platform is connected), **Plan for** (when it isn't connected: a reminder to post it yourself), **Post now**, **Post it yourself** (**Copy caption**, download the files, **Open** the platform, then **Mark as posted**), **Copy to another platform**, **Delete**. Posted posts have **Log numbers** (views, likes, comments, shares, saves).
+- **Calendar**: **Month** and **Week** views. Drag a post to another day to move it (it keeps its time). Gigs and releases show for reference.
+- **Create**: the batch generator. Pick a **Goal** (release hype, gig promo, behind the scenes, announcement, fan engagement, throwback), the release or gig, **Platforms**, **Posts per platform**, **Tone**, anything to mention, and optionally **Plan dates** (a start day spread over a number of days), then **Generate drafts**. The AI writes every post, attaches fitting files from the media library, and the drafts wait in **Needs review**. **Blank post** starts one from scratch.
+- **Analytics**: pick 30 days, 90 days, or a year. Followers per platform with a trend line ("at this pace"), engagement by month, top posts, best days and times to post, and which kinds of posts and goals do best. **Update followers** enters counts by hand for platforms that aren't connected.
+- **Connections**: **Connect** Instagram (a Business or Creator account), a Facebook Page, TikTok, and YouTube, so the app can publish and sync numbers daily; **Sync now**; **Disconnect**. Without a connection, everything still works by posting yourself and logging numbers by hand.
+- Nothing is published unless the user schedules it or clicks Post now. You cannot publish or schedule. You can look things up and save drafts for review (the user confirms).
+
+Tools:
+- Look things up with get_social_posts and get_social_stats rather than guessing.
+- To write posts, call get_post_facts first (the goal, the release or show, platform rules, the media library, and recent posts), write the posts from those facts only, show them, and offer to save them with save_social_posts (the user confirms; they then wait in Needs review). The Create tab writes a whole batch at once.
+- Use link_to_page to give the user a button to the right screen.`;
+
+export const SOCIAL_GUIDE_STARTER_PROMPTS = [
+  'Plan a month of posts around our next release.',
+  'How often should we post, and where?',
+  'Write three posts to sell out our next show.',
+  'What do our numbers say is working?',
+] as const;
+
+// ---------------------------------------------------------------------------
 // Band Manager (chat persona)
 // ---------------------------------------------------------------------------
 
@@ -217,6 +308,7 @@ The app:
 - When the user mentions money they spent or earned, offer to log it with add_transaction (they confirm before it is saved). For "what if" questions about growth, ads, gigs, or break-even, use run_projection and explain the assumptions behind the numbers.
 - Gigs come from the Gigs section: shows with a status (inquiry, hold, confirmed, played, cancelled), venues, deal terms, tickets sold, and money linked from the ledger. Use get_gigs and get_gig_performance for specifics. When the user mentions a show or an offer, offer to add it with create_gig (they confirm). Money from a gig goes in the ledger with add_transaction and the gig's id. For booking emails, call draft_booking_pitch, then write the pitch from the facts it returns, without inventing any.
 - Outreach (press, reviewers, radio, playlists, blogs) is in Direct Promotion: contacts, campaigns, and a pipeline per campaign. You see a summary; use search_contacts and get_campaigns for specifics. For hands-on outreach work (drafting pitches, adding contacts to campaigns), send the user to Direct Promotion with link_to_page, where its guide can help.
+- Social media is in Social Media Promotion: posts (drafts, scheduled, posted), connected accounts, followers, and engagement. You see a summary; use get_social_stats for numbers. For writing and scheduling posts, send the user there with link_to_page (its Create tab and guide do that work).
 
 Manager notes:
 - Manager notes are your long-term memory for this band: goals, decisions, commitments, and insights that should shape future advice. They appear in every conversation.
@@ -289,6 +381,19 @@ export const CHAT_CONTEXT_LABELS = {
   sentRecently: (n: number, days: number) => `${n} emails sent in the last ${days} days`,
   dueFollowUps: (n: number) => `Follow-ups due (${n})`,
   emailSending: (on: boolean) => (on ? 'Sending from the app is set up.' : 'Sending from the app is not set up; the band sends from their own email and marks emails as sent.'),
+  social: 'Social media (Social Media Promotion)',
+  socialEmpty: 'No social posts or follower numbers yet.',
+  connected: 'Connected accounts',
+  noConnections: 'No accounts connected (the band posts by hand and logs numbers).',
+  reconnect: 'needs reconnecting',
+  followers: 'Followers (latest, change in the last 30 days)',
+  followerLine: (platform: string, n: number, change: number | null, date: string) =>
+    `${platform}: ${n}${change === null ? '' : ` (${change >= 0 ? '+' : ''}${change})`} as of ${date}`,
+  postsQueue: (drafts: number, scheduled: number, failed: number) =>
+    `${drafts} drafts waiting for review, ${scheduled} posts scheduled, ${failed} that didn't publish`,
+  postedRecently: (n: number, days: number) => `${n} posts published in the last ${days} days`,
+  upcomingPosts: 'Next scheduled or planned posts (times in UTC)',
+  avgEngagement: (days: number) => `Average engagement per post, last ${days} days (likes + comments + shares + saves)`,
 } as const;
 
 // Tool descriptions the model reads. Names and schemas live in src/server/ai/tools/.
@@ -337,6 +442,14 @@ export const TOOL_DESCRIPTIONS = {
     'Adds contacts (by id, from search_contacts) to a campaign, in the To pitch stage. The user sees the list and must confirm. Contacts already in the campaign are skipped.',
   save_outreach_draft:
     'Saves an email you wrote as a draft on a contact’s conversation in a campaign (adding them to the campaign if needed), for the user to review and send. The user sees it and must confirm. It is never sent automatically.',
+  get_social_posts:
+    'Lists the band’s social posts: platform, status (needs review, approved, scheduled, publishing, posted, didn’t publish), scheduled or posted time (UTC), caption, attached files, problems the platform would reject, and numbers for posted ones. Filter by status, platform, and period.',
+  get_social_stats:
+    'Returns social numbers for a period: followers per platform with change and a straight-line projection, posts published, average engagement per post by platform, by kind of post, and by goal, best weekdays and times (UTC), and the top posts.',
+  get_post_facts:
+    'Gathers the facts for writing social posts: the goal and its guidance, the release or show, platform rules (length, hashtags, what media each needs), photos and videos in the media library (ids), and recent captions. Then write the posts yourself from those facts only.',
+  save_social_posts:
+    'Saves posts you wrote as drafts (Needs review), one per platform each, for the user to review, approve, and schedule. The user sees them and must confirm. Nothing is published.',
 } as const;
 
 // Descriptions for tool input fields.
@@ -411,6 +524,20 @@ export const TOOL_FIELD_DESCRIPTIONS = {
   subject: 'The email subject line.',
   body: 'The email body in plain text, signed with the band name.',
   outreachNotes: 'Anything the band wants mentioned in the email.',
+  socialStatus: 'Only posts with this status.',
+  socialPlatform: 'Only posts on this platform.',
+  socialDays: 'How many days back (and, for scheduled posts, ahead) to include.',
+  socialLimit: 'Most posts to return.',
+  socialGoal: 'What the posts are for.',
+  socialPlatforms: 'Platforms to write for.',
+  socialRelease: 'Title of the release the posts are about (for release_hype), if any.',
+  socialGig: 'Id of the gig the posts are about (for gig_promo, from get_gigs), if any.',
+  socialPosts: 'The posts, one per platform each.',
+  postPlatform: 'The platform this post is for.',
+  postTitle: 'Title (YouTube videos; TikTok photo posts). Leave out otherwise.',
+  postCaption: 'The caption, hashtags included at the end.',
+  postMedia: 'Media library file ids to attach (from get_post_facts or list_media), in order.',
+  postPlannedFor: 'When it should go out, as an ISO date-time with the band’s UTC offset (e.g. 2026-12-20T18:00:00-05:00). Leave out if unsure; the user schedules it.',
 } as const;
 
 // Tool results the model reads when an action is declined or skipped.
@@ -451,4 +578,10 @@ export const TOOL_RESULT_TEXT = {
   campaignFull: 'This campaign has reached the maximum number of contacts.',
   duplicateEmail: 'A contact with this email already exists. Here it is.',
   outreachFacts: 'Write the email from these facts only, in the language of the earlier messages if any. Pitches 100–180 words, follow-ups 50–90, with a subject line. Do not invent numbers, press, plays, or history. Then offer to save it with save_outreach_draft.',
+  noSocialPosts: 'No posts match.',
+  noSocialStats: 'No social numbers for this period. The band may not have connected accounts or logged numbers yet; that means unknown, not zero.',
+  postFacts: 'Write the posts from these facts only, each with a different angle and within each platform’s limits. Attach only media ids listed here. Then show them and offer to save them with save_social_posts.',
+  socialPostLimit: 'The band has reached the maximum number of social posts.',
+  socialPostProblems: 'Some posts break their platform’s rules. Fix them and try again.',
+  plannedInPast: 'A planned time is in the past. Leave it out or pick a later time.',
 } as const;

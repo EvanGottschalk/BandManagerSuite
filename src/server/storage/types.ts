@@ -22,5 +22,10 @@ export interface StorageDriver {
   getDownloadUrl(key: string, options: DownloadOptions): Promise<string>;
   /** Size of a stored object, or null if it doesn't exist. */
   head(key: string): Promise<{ sizeBytes: number } | null>;
+  /**
+   * Reads an object on the server, as a stream (or null if it doesn't exist). Used to upload
+   * videos to platforms and to serve media to platforms that download it (Phase 7).
+   */
+  openRead(key: string): Promise<{ stream: ReadableStream<Uint8Array>; sizeBytes: number } | null>;
   delete(key: string): Promise<void>;
 }

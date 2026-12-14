@@ -9,11 +9,12 @@ export const AI_FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 export const AI_FALLBACKS = 'default';
 
 // Per-task settings. `effort` trades depth for speed/cost: low | medium | high | xhigh | max.
-// `chat` covers every chat persona (Band Manager now; promotion guides in Phases 6 and 7).
+// `chat` covers every chat persona (Band Manager and the Direct and Social promotion guides).
 export const AI_TASKS = {
   bio: { effort: 'medium', maxTokens: 16000 },
   pitch: { effort: 'medium', maxTokens: 16000 },
   outreach: { effort: 'medium', maxTokens: 16000 }, // Direct Promotion pitch writer
+  social: { effort: 'medium', maxTokens: 32000 }, // Social post generator (a batch of posts)
   chat: { effort: 'high', maxTokens: 32000 },
 } as const;
 
@@ -100,6 +101,15 @@ export const AI_CONTEXT_LIMITS = {
   campaignsListed: 30, // Campaigns returned by get_campaigns (and names listed when one isn't found)
   campaignThreads: 200, // Contacts returned by get_campaign
   messagePreviewChars: 400, // Latest message per contact in get_campaign
+  socialUpcoming: 5, // Next posts listed in the chat context
+  socialRecentDays: 30, // "Posts published in the last N days" and follower change in the context
+  socialEngagementDays: 90, // Average engagement window in the context
+  socialPostsDefault: 20, // Posts returned by get_social_posts when the model gives no limit
+  socialPostsMax: 100,
+  socialDaysDefault: 30, // Period for get_social_posts / get_social_stats when the model gives none
+  socialDaysMax: 365,
+  socialCaptionChars: 500, // Caption per post in tool results
+  socialSaveMax: 12, // Posts saved in one save_social_posts call
 } as const;
 
 // Manager notes (the Band Manager's memory). Kinds match the ManagerNoteKind enum in prisma/schema.prisma.

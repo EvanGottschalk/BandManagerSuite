@@ -1,5 +1,7 @@
+import { createReadStream } from 'node:fs';
 import { mkdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import {
   LOCAL_STORAGE_DIR,
   LOCAL_STORAGE_ROUTE,
@@ -69,6 +71,18 @@ export function createLocalDriver(secret: string): StorageDriver {
       const file = localPathForKey(key);
       if (!file) return;
       await rm(path.dirname(file), { recursive: true, force: true });
+    },
+    async openRead(key) {
+      const file = localPathForKey(key);
+      if (!file) return null;
+      try {
+        const info = await stat(file);
+        if (!info.isFile()) return null;
+        const stream = Readable.toWeb(createReadStream(file)) as ReadableStream<Uint8Array>;
+        return { stream, sizeBytes: info.size };
+      } catch {
+        return null;
+      }
     },
   };
 }

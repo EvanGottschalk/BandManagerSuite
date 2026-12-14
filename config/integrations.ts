@@ -58,11 +58,15 @@ export const INNGEST_ROUTE = '/api/inngest';
 export const JOB_EVENTS = {
   spotifySyncBand: 'music/spotify.sync-band',
   outreachSendMessage: 'outreach/message.send', // One scheduled email that is due
+  socialPublishPost: 'social/post.publish', // One scheduled post that is due (or still processing)
+  socialSyncBand: 'social/sync-band', // One band's followers and post numbers
 } as const;
 
 export const JOB_SCHEDULES = {
   spotifyDailySync: 'TZ=UTC 0 6 * * *', // Every day at 06:00 UTC
   outreachScheduledSends: '*/10 * * * *', // Every 10 minutes: send scheduled outreach emails that are due
+  socialScheduledPosts: '*/5 * * * *', // Every 5 minutes: publish scheduled posts that are due
+  socialDailySync: 'TZ=UTC 0 7 * * *', // Every day at 07:00 UTC: followers and post numbers
 } as const;
 
 export const JOB_LIMITS = {
@@ -71,4 +75,11 @@ export const JOB_LIMITS = {
   outreachDueBatch: 200, // Scheduled emails picked up per run
   outreachSendConcurrency: 5,
   outreachSendRetries: 2,
+  socialDueBatch: 100, // Posts picked up per run
+  socialPublishConcurrency: 5,
+  // Publishing does its own retries (SOCIAL_PUBLISH in config/social.ts), so a platform never
+  // gets the same post twice from a blind retry.
+  socialPublishRetries: 0,
+  socialSyncConcurrency: 3,
+  socialSyncRetries: 1,
 } as const;
