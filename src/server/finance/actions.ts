@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { VALIDATION_COPY } from '@config/copy';
 import { BASE_CURRENCY, CURRENCIES, FINANCE_TABS, PROJECTION_LIMITS } from '@config/finance';
+import { GIGS_TABS } from '@config/gigs';
 import { Prisma } from '@/generated/prisma/client';
 import { sanitizeAssumptions } from '@/lib/finance/projection';
 import { authorizeBand } from '@/server/auth/guard';
@@ -17,9 +18,10 @@ import {
 } from './schema';
 import { saveTransaction } from './transactions';
 
-/** Every Costs & Revenue page reads the ledger, so they refresh together. */
+/** Every Costs & Revenue page reads the ledger, so they refresh together (and gig pages show gig money). */
 function revalidateFinance() {
   revalidatePath(FINANCE_TABS[0].href, 'layout');
+  revalidatePath(GIGS_TABS[0].href, 'layout');
 }
 
 /** Adds a ledger entry (no `transactionId`) or updates one. Members and owners only. */

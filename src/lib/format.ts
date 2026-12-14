@@ -43,6 +43,30 @@ export function formatDay(date: Date): string {
   return new Intl.DateTimeFormat(DISPLAY_LOCALE, { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
 }
 
+/** "2026-03-14" -> "Sat" (short) or "Saturday". */
+export function formatWeekday(day: string, style: 'short' | 'long' = 'short'): string {
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { weekday: style, timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
+}
+
+/** "2026-03-14" -> "Mar" (short) or "March". */
+export function formatMonthName(day: string, style: 'short' | 'long' = 'short'): string {
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { month: style, timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
+}
+
+/** "2026-03-14" -> "Saturday, March 14, 2026". */
+export function formatLongDay(day: string): string {
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
+}
+
+/** "20:30" (venue-local) -> "8:30 PM". Unreadable text comes back as is. */
+export function formatClock(time: string): string {
+  const [h, m] = time.split(':').map(Number);
+  if (h === undefined || m === undefined || Number.isNaN(h) || Number.isNaN(m)) return time;
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(2000, 0, 1, h, m)),
+  );
+}
+
 /** A moment -> "Mar 14, 2026, 6:02 AM" in the viewer's time zone. */
 export function formatDateTime(date: Date): string {
   return new Intl.DateTimeFormat(DISPLAY_LOCALE, { dateStyle: 'medium', timeStyle: 'short' }).format(date);

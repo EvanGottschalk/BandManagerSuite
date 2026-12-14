@@ -1,6 +1,8 @@
 'use client';
 
 import { Pencil, Plus, ReceiptText, Search, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { GIG_ROUTE_PREFIX } from '@config/gigs';
 import { useCallback, useState, useTransition } from 'react';
 import { FINANCE_COPY, LEDGER_COPY } from '@config/copy';
 import {
@@ -32,6 +34,7 @@ export type LedgerFilterValues = {
   kind: TransactionKind | null;
   category: string | null;
   releaseId: string | null;
+  gigId: string | null;
   rangeId: FinanceRangeId;
   query: string;
 };
@@ -51,6 +54,7 @@ export function LedgerView({
   pages,
   filters,
   releaseOptions,
+  gigOptions,
 }: {
   bandId: string;
   readOnly: boolean;
@@ -62,13 +66,14 @@ export function LedgerView({
   pages: number;
   filters: LedgerFilterValues;
   releaseOptions: SelectOption[];
+  gigOptions: SelectOption[];
 }) {
   const { setParams, pending } = useQueryParams();
   const [editing, setEditing] = useState<TransactionView | 'new' | null>(null);
   const [search, setSearch] = useState(filters.query);
   const close = useCallback(() => setEditing(null), []);
 
-  const filtered = Boolean(filters.kind || filters.category || filters.releaseId || filters.query);
+  const filtered = Boolean(filters.kind || filters.category || filters.releaseId || filters.gigId || filters.query);
   const money = (n: number) => formatMoney(n, BASE_CURRENCY);
   const categoryOptions: SelectOption[] = filters.kind
     ? TRANSACTION_CATEGORIES[filters.kind].map((c) => ({ value: c.id, label: c.label }))
@@ -84,7 +89,9 @@ export function LedgerView({
         bandId={bandId}
         transaction={editing === 'new' ? null : editing}
         releaseOptions={releaseOptions}
+        gigOptions={gigOptions}
         defaultKind={filters.kind ?? TRANSACTION_KINDS[0]!.id}
+        defaults={filters.gigId ? { gigId: filters.gigId } : undefined}
         onDone={close}
       />
     </Modal>
@@ -156,6 +163,15 @@ export function LedgerView({
             className="w-52"
           />
         )}
+        {gigOptions.length > 0 && (
+          <SelectField
+            label={LEDGER_COPY.gigFilter}
+            options={[{ value: '', label: LEDGER_COPY.allGigs }, ...gigOptions]}
+            value={filters.gigId ?? ''}
+            onChange={(e) => setParams({ [LEDGER_PARAMS.gig]: e.target.value }, PAGE_RESET)}
+            className="w-56"
+          />
+        )}
         <SelectField
           label={LEDGER_COPY.rangeLabel}
           options={FINANCE_RANGES.map((r) => ({ value: r.id, label: r.label }))}
@@ -195,6 +211,7 @@ export function LedgerView({
                   [LEDGER_PARAMS.kind]: null,
                   [LEDGER_PARAMS.category]: null,
                   [LEDGER_PARAMS.release]: null,
+                  [LEDGER_PARAMS.gig]: null,
                   [LEDGER_PARAMS.query]: null,
                 },
                 PAGE_RESET,
@@ -314,6 +331,11 @@ function Description({ t }: { t: TransactionView }) {
       </p>
       {(t.payee || badge) && (
         <p className="truncate text-xs text-fg-subtle">{[t.payee, badge].filter(Boolean).join(' · ')}</p>
+      )}
+      {t.gigId && t.gigLabel && (
+        <Link href={`${GIG_ROUTE_PREFIX}/${t.gigId}`} className="block truncate text-xs text-fg-muted hover:text-fg hover:underline">
+          {LEDGER_COPY.gigLine(t.gigLabel)}
+        </Link>
       )}
     </div>
   );

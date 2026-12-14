@@ -1,7 +1,7 @@
 # 1 - Initial Development Plan
 
-**Status:** Phases 0–4 built (2026-12-08 to 2026-12-10). None has been tested against a live database yet (see the open items under each phase). Phase 5 is next.
-**Created:** 2026-12-07 · **Updated:** 2026-12-10
+**Status:** Phases 0–5 built (2026-12-08 to 2026-12-12). None has been tested against a live database yet (see the open items under each phase). Phase 6 is next.
+**Created:** 2026-12-07 · **Updated:** 2026-12-12
 **Source:** `docs/dev_notes/App Initial Description.md`
 
 ---
@@ -229,7 +229,7 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 > - **Royalty import reuses the Music import wizard.** One upload can save song numbers to Stats and/or earnings to the Ledger. Earnings become one revenue entry per month, store, release, and currency, keyed so re-importing replaces them; Undo removes them.
 > - **Projections model:** listeners grow by organic % plus ad spend ÷ ad cost per listener; streaming = listeners × streams per listener × payout; gigs × capacity × sell-through give ticket (your share) and merch revenue; costs = ads + per-gig costs + merch cost + fixed + one-time (month 1). "Use my numbers" fills fixed costs, ad spend, listeners, and payout from the last 6 full months. "Stream-to-fan conversion" became "streams per listener". "Gigs per month" defaults come from Gigs in Phase 5.
 > - "Ask the Band Manager about this" opens a new chat with the scenario pre-filled (`/manager?prompt=`); the user sends it.
-> - Revenue by gig is a placeholder until Phase 5.
+> - Revenue by gig was a placeholder until Phase 5 (now built).
 > - Not built: a general bank-statement CSV import (only royalty/sales reports), recurring entries, receipts/attachments, CSV export (Phase 8 data export), budgets.
 > - **Open item:** not tested against a live database, the exchange-rate service from the server, or the Anthropic API. Typecheck, lint, 120 unit tests, production build, and a route smoke test pass.
 
@@ -239,7 +239,19 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - CSV import of royalty statements creates transactions automatically.
 - Band Manager tools: `add_transaction`, `run_projection`, `get_financial_summary`.
 
-### Phase 5: Gigs
+### Phase 5: Gigs ✅ (built 2026-12-12)
+
+> **Where the build differs from this plan** (see `Features/6 - Gigs (Shows, Calendar, Pipeline, Venues, Booking Pitches).md`):
+> - Tabs: Shows (`/gigs`, upcoming/past list), Calendar, Pipeline, Venues; plus a page for each gig and venue.
+> - **Merch sales and the actual payout are ledger entries linked to the gig**, not fields on the gig, so money has one source of truth. The gig page adds them with the gig pre-filled and shows income, costs, and net.
+> - Times (load-in, doors, set) are venue-local "HH:MM" text; no time zones yet.
+> - A gig's venue is optional, and a new venue can be typed right in the gig form. The `Contact` model is created now (all types, shared with Phase 6), but the UI only offers booking contacts.
+> - **"Promote this gig" opens the Band Manager** with the gig described (`/manager?prompt=`) until the Social post generator exists (Phase 7).
+> - Booking pitches are drafted (page dialog, or the `draft_booking_pitch` tool in chat) and copied or opened in the mail app. Sending and follow-ups come with Phase 6.
+> - "Use my numbers" in Projections now also fills gigs per month, capacity, sell-through, ticket price, and cost per gig from played gigs.
+> - The month calendar and Kanban board are generic components (`components/ui`) for reuse in Phases 6 and 7.
+> - **Open item:** not tested against a live database or the Anthropic API. Run `npm run db:migrate -- --name gigs`. Typecheck, lint, 137 unit tests, production build, and a route smoke test pass.
+
 - **Venues:** CRUD with location, capacity, and notes. Linked booking contacts, shared with the Direct Promotion contact list (type `venue`, `booker`, `promoter`).
 - **Gig calendar and list:** month and list views, upcoming vs. past, and status chips (inquiry → hold → confirmed → played or cancelled).
 - **Booking pipeline:** Kanban by status. The AI drafts booking pitches to venues and bookers using the EPK, recent stats, and past draw at similar venues.
@@ -302,4 +314,5 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - ✅ `Features/3 - Band Manager (AI Chat, Tools, Manager Notes).md` (Phase 2)
 - ✅ `Features/4 - Music Manager (Catalog, Stats, CSV Import, Spotify).md` (Phase 3)
 - ✅ `Features/5 - Costs & Revenue (Ledger, Overview, Projections).md` (Phase 4)
+- ✅ `Features/6 - Gigs (Shows, Calendar, Pipeline, Venues, Booking Pitches).md` (Phase 5)
 - ⏳ More `Features/*.md` files as each feature is built

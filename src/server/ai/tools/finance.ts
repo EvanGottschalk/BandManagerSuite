@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AI_CONTEXT_LIMITS } from '@config/ai';
+import { AI_CHAT_LIMITS, AI_CONTEXT_LIMITS } from '@config/ai';
 import { TOOL_DESCRIPTIONS, TOOL_FIELD_DESCRIPTIONS as F, TOOL_RESULT_TEXT } from '@config/ai_prompts';
 import {
   BASE_CURRENCY,
@@ -166,6 +166,7 @@ export const addTransactionTool = defineTool({
     description: z.string().trim().min(1).max(TRANSACTION_LIMITS.descriptionMaxLength).describe(F.description),
     payee: z.string().trim().max(TRANSACTION_LIMITS.payeeMaxLength).optional().describe(F.payee),
     release: z.string().trim().optional().describe(F.release),
+    gigId: z.string().trim().max(AI_CHAT_LIMITS.idMaxChars).optional().describe(F.gigId),
   }),
   run: async (ctx, input) => {
     if (!roleAtLeast(ctx.role, 'member')) return { status: 'error', data: TOOL_RESULT_TEXT.notAllowed };
@@ -197,11 +198,16 @@ export const addTransactionTool = defineTool({
         payee: input.payee || null,
         notes: null,
         releaseId,
+        gigId: input.gigId || null,
       },
       { source: 'ai' },
     );
     if (!saved.ok) {
-      const message = { rate: TOOL_RESULT_TEXT.rateUnavailable, limit: TOOL_RESULT_TEXT.transactionLimit }[saved.error as 'rate' | 'limit'];
+      const message = {
+        rate: TOOL_RESULT_TEXT.rateUnavailable,
+        limit: TOOL_RESULT_TEXT.transactionLimit,
+        gig: TOOL_RESULT_TEXT.gigNotFound,
+      }[saved.error as 'rate' | 'limit' | 'gig'];
       return { status: 'error', data: message ?? TOOL_RESULT_TEXT.failed };
     }
     return {

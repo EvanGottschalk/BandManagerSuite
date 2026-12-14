@@ -11,6 +11,7 @@ import { FinanceOverview } from '@/components/finance/FinanceOverview';
 import { monthStart, rangeMonths, summarizeMoney } from '@/lib/finance/summary';
 import { getBandContext } from '@/server/auth/session';
 import { firstTransactionDate, listReleaseOptions, loadMoneyInputs } from '@/server/finance/queries';
+import { gigLabels } from '@/server/gigs/queries';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -29,6 +30,11 @@ export default async function FinanceOverviewPage({ searchParams }: { searchPara
   ]);
   const summary = summarizeMoney(rows, months);
   const releaseTitle = new Map(releases.map((r) => [r.id, r.title]));
+  const topGigs = summary.byGig.slice(0, FINANCE_CHART.topGigs);
+  const gigLabel = await gigLabels(
+    band.id,
+    topGigs.map((g) => g.gigId),
+  );
 
   return (
     <FinanceOverview
@@ -59,6 +65,12 @@ export default async function FinanceOverviewPage({ searchParams }: { searchPara
         key: r.releaseId,
         label: releaseTitle.get(r.releaseId) ?? r.releaseId,
         value: r.value,
+        slot: FINANCE_CHART_SLOTS.revenue,
+      }))}
+      gigs={topGigs.map((g) => ({
+        key: g.gigId,
+        label: gigLabel.get(g.gigId) ?? g.gigId,
+        value: g.value,
         slot: FINANCE_CHART_SLOTS.revenue,
       }))}
     />

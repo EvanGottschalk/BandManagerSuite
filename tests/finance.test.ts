@@ -85,7 +85,7 @@ describe('projection model', () => {
 describe('money summary', () => {
   const rows: MoneyInput[] = [
     { kind: 'revenue', category: 'streaming', date: '2026-10-01', amount: 40, releaseId: 'r1' },
-    { kind: 'revenue', category: 'gigs', date: '2026-11-12', amount: 300, releaseId: null },
+    { kind: 'revenue', category: 'gigs', date: '2026-11-12', amount: 300, releaseId: null, gigId: 'g1' },
     { kind: 'expense', category: 'recording', date: '2026-10-05', amount: 500, releaseId: 'r1' },
     { kind: 'expense', category: 'ads', date: '2026-11-20', amount: 60.55, releaseId: null },
     { kind: 'expense', category: 'ads', date: '2026-12-01', amount: 40, releaseId: null },
@@ -104,6 +104,7 @@ describe('money summary', () => {
     expect(s.byCategory.expense.map((c) => c.id)).toEqual(['recording', 'ads']);
     expect(s.byCategory.expense[1]!.label).toBe('Ads & promotion');
     expect(s.byRelease).toEqual([{ releaseId: 'r1', value: 40 }]); // Revenue only
+    expect(s.byGig).toEqual([{ gigId: 'g1', value: 300 }]);
   });
 
   it('averages one kind per month, optionally by category', () => {
@@ -186,6 +187,7 @@ describe('ledger form', () => {
     payee: '',
     notes: '',
     releaseId: '',
+    gigId: '',
   };
 
   it('parses money and optional fields', () => {
@@ -195,6 +197,8 @@ describe('ledger form', () => {
     expect(parsed.description).toBe('Studio day');
     expect(parsed.payee).toBeNull();
     expect(parsed.releaseId).toBeNull();
+    expect(parsed.gigId).toBeNull();
+    expect(transactionFormSchema.parse({ ...valid, gigId: 'g1' }).gigId).toBe('g1');
   });
 
   it('rejects a category from the other kind, bad amounts, dates, and rates', () => {

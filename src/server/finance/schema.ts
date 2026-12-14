@@ -46,6 +46,7 @@ export const transactionFormSchema = z
     payee: optionalText(TRANSACTION_LIMITS.payeeMaxLength),
     notes: optionalText(TRANSACTION_LIMITS.notesMaxLength),
     releaseId: z.string().trim().transform((v) => v || null),
+    gigId: z.string().trim().transform((v) => v || null),
   })
   .refine((v) => TRANSACTION_CATEGORIES[v.kind].some((c) => c.id === v.category), {
     message: VALIDATION_COPY.categoryRequired,
@@ -65,6 +66,7 @@ export const TRANSACTION_FORM_FIELDS = [
   'payee',
   'notes',
   'releaseId',
+  'gigId',
 ] as const;
 export type TransactionFormField = (typeof TRANSACTION_FORM_FIELDS)[number];
 

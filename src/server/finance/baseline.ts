@@ -5,7 +5,10 @@ import {
   PROJECTION_LIMITS,
   type ProjectionFieldId,
 } from '@config/finance';
+import { GIG_BASELINE } from '@config/gigs';
 import { monthlyAverage, round2 } from '@/lib/finance/summary';
+import { summarizePerformance } from '@/lib/gigs/gigs';
+import { loadPlayedGigs } from '@/server/gigs/queries';
 import { grandTotal, monthlyTotals, monthsBack, rangeStart } from '@/lib/music/stats';
 import { loadStatInputs } from '@/server/music/queries';
 import { loadMoneyInputs } from './queries';
@@ -31,15 +34,32 @@ export async function loadProjectionBaseline(
   // The last `count` full months (the current month is still running).
   const months = monthsBack(count + 1, now).slice(0, count);
   const since = rangeStart(count + 1, now);
-  const [money, stats] = await Promise.all([
+  const [money, stats, gigs] = await Promise.all([
     loadMoneyInputs(bandId, since.toISOString().slice(0, 10)),
     loadStatInputs(bandId, { since }),
+    loadPlayedGigs(bandId, since.toISOString().slice(0, 10)),
   ]);
 
   const values: ProjectionBaseline['values'] = {};
   if (money.some((m) => m.kind === 'expense')) {
-    values.fixedCosts = monthlyAverage(money, months, 'expense', (c) => !MODELED_SEPARATELY.has(c));
+    // Gig costs are modeled per gig, so entries linked to a gig aren't fixed costs either.
+    values.fixedCosts = monthlyAverage(money, months, 'expense', (c, row) => !MODELED_SEPARATELY.has(c) && !row.gigId);
     values.adSpend = monthlyAverage(money, months, 'expense', (c) => c === ADS_CATEGORY_ID);
+  }
+
+  // Live: how often the band played, to how many, at what price, and what a show cost.
+  const inMonthsGigs = gigs.filter((g) => months.includes(g.date.slice(0, 7)));
+  if (inMonthsGigs.length >= GIG_BASELINE.minPlayedGigs) {
+    const perf = summarizePerformance(inMonthsGigs, months.length);
+    const priced = summarizePerformance(
+      inMonthsGigs.filter((g) => g.currency === BASE_CURRENCY),
+      months.length,
+    );
+    values.gigsPerMonth = perf.perMonth;
+    if (perf.avgCapacity !== null) values.capacity = perf.avgCapacity;
+    if (perf.avgSellThrough !== null) values.sellThroughPct = Math.round(perf.avgSellThrough);
+    if (priced.avgTicketPrice !== null) values.ticketPrice = priced.avgTicketPrice;
+    if (perf.avgCostPerGig !== null) values.costPerGig = perf.avgCostPerGig;
   }
 
   const streamCells = monthlyTotals(stats, 'streams', BASE_CURRENCY);

@@ -4,6 +4,7 @@ import { TOOL_RESULT_TEXT } from '@config/ai_prompts';
 import type { StoredToolResult } from '@/lib/ai/chat';
 import { getProfileGapsTool, linkToPageTool, listMediaTool, saveManagerNoteTool } from './band';
 import { addTransactionTool, getFinancialSummaryTool, runProjectionTool } from './finance';
+import { createGigTool, draftBookingPitchTool, getGigPerformanceTool, getGigsTool } from './gigs';
 import { compareTracksTool, getTrackStatsTool, listCatalogTool } from './music';
 import type { ChatTool, ToolContext } from './types';
 
@@ -19,6 +20,10 @@ export const TOOL_REGISTRY: readonly ChatTool[] = [
   getFinancialSummaryTool,
   runProjectionTool,
   addTransactionTool,
+  getGigsTool,
+  getGigPerformanceTool,
+  createGigTool,
+  draftBookingPitchTool,
 ] as ChatTool[];
 
 export type ToolName =
@@ -31,7 +36,11 @@ export type ToolName =
   | 'compare_tracks'
   | 'get_financial_summary'
   | 'run_projection'
-  | 'add_transaction';
+  | 'add_transaction'
+  | 'get_gigs'
+  | 'get_gig_performance'
+  | 'create_gig'
+  | 'draft_booking_pitch';
 
 export function getTool(name: string): ChatTool | undefined {
   return TOOL_REGISTRY.find((t) => t.name === name);

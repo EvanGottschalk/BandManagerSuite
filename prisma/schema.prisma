@@ -2,6 +2,7 @@
 // Phase 0: auth (Auth.js models), bands, memberships. Phase 1: band profile, lineup, media library.
 // Phase 2: AI chat threads, manager notes, AI usage.
 // Phase 3: music catalog (releases, tracks), track stats, CSV imports, platform connections.
+// Phase 4: ledger transactions, projection scenarios. Phase 5: venues, contacts, gigs.
 // See docs/dev_notes/Plans/1 - Initial Development Plan.md §5 for the full target model.
 
 generator client {
@@ -36,6 +37,7 @@ model User {
   statImports     StatImport[]
   transactions    Transaction[]
   projections     Projection[]
+  gigs            Gig[]
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 }
@@ -110,6 +112,9 @@ model Band {
   platformStats PlatformStatSnapshot[]
   transactions  Transaction[]
   projections   Projection[]
+  venues        Venue[]
+  contacts      Contact[]
+  gigs          Gig[]
   activeFor     User[]                 @relation("ActiveBand")
   createdAt     DateTime               @default(now())
   updatedAt     DateTime               @updatedAt
@@ -475,6 +480,9 @@ model Transaction {
   notes       String?
   releaseId   String?
   release     Release?          @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+  // The gig it belongs to (fee, merch sales, travel). Per-gig profit and loss adds these up.
+  gigId       String?
+  gig         Gig?              @relation(fields: [gigId], references: [id], onDelete: SetNull)
   source      TransactionSource @default(manual)
   importId    String?
   import      StatImport?       @relation(fields: [importId], references: [id], onDelete: SetNull)
@@ -488,6 +496,7 @@ model Transaction {
   @@unique([bandId, externalKey])
   @@index([bandId, date])
   @@index([bandId, kind, category])
+  @@index([gigId])
 }
 
 // A saved Projections scenario. `assumptions` follows ProjectionAssumptions (src/lib/finance/projection.ts).
@@ -503,4 +512,124 @@ model Projection {
   updatedAt   DateTime @updatedAt
 
   @@index([bandId, updatedAt])
+}
+
+// -----------------------------------------------------------------------------
+// Gigs, venues, contacts (Phase 5)
+// -----------------------------------------------------------------------------
+
+model Venue {
+  id        String    @id @default(cuid())
+  bandId    String
+  band      Band      @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  name      String
+  city      String?
+  region    String? // State, province, or county
+  country   String?
+  capacity  Int?
+  address   String?
+  website   String?
+  notes     String?
+  contacts  Contact[]
+  gigs      Gig[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([bandId, name])
+}
+
+// Who the band works with. Phase 5 uses booking contacts (venue, booker, promoter), usually
+// linked to a venue; Phase 6 (Direct Promotion) adds press, radio, playlists, and the rest.
+enum ContactType {
+  press
+  reviewer
+  radio
+  playlist
+  blog
+  venue
+  booker
+  promoter
+  label
+  other
+}
+
+model Contact {
+  id           String      @id @default(cuid())
+  bandId       String
+  band         Band        @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  type         ContactType
+  name         String
+  organization String?
+  email        String?
+  phone        String?
+  website      String?
+  notes        String?
+  tags         String[]
+  venueId      String?
+  venue        Venue?      @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  bookedGigs   Gig[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([bandId, type])
+  @@index([venueId])
+}
+
+// The booking pipeline: inquiry → hold → confirmed → played (or cancelled).
+enum GigStatus {
+  inquiry
+  hold
+  confirmed
+  played
+  cancelled
+}
+
+enum GigBilling {
+  headline
+  support
+  co_bill
+}
+
+enum GigDealType {
+  guarantee // A fixed fee
+  door_split // A share of the door
+  ticket_split // A share of ticket sales after costs
+  free // Unpaid, or paid in exposure and drinks
+}
+
+// One show. Times are venue-local "HH:MM" text (no time zone math). Money comes in and goes
+// out through Transactions linked to the gig; the deal terms here are what was agreed.
+model Gig {
+  id               String        @id @default(cuid())
+  bandId           String
+  band             Band          @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  title            String? // Optional name, e.g. "Album release show"; else the venue's name
+  date             DateTime      @db.Date
+  status           GigStatus     @default(inquiry)
+  billing          GigBilling    @default(headline)
+  venueId          String?
+  venue            Venue?        @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  bookingContactId String?
+  bookingContact   Contact?      @relation(fields: [bookingContactId], references: [id], onDelete: SetNull)
+  loadIn           String?
+  doors            String?
+  setTime          String?
+  setLengthMin     Int?
+  dealType         GigDealType   @default(guarantee)
+  fee              Decimal?      @db.Decimal(14, 2) // Guarantee, in `currency`
+  dealPercent      Int? // The band's share for door/ticket splits, 0–100
+  ticketPrice      Decimal?      @db.Decimal(10, 2)
+  currency         String
+  capacity         Int? // Overrides the venue's capacity (a smaller room, a festival stage)
+  ticketsSold      Int?
+  notes            String?
+  transactions     Transaction[]
+  createdById      String?
+  createdBy        User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@index([bandId, date])
+  @@index([bandId, status])
+  @@index([venueId])
 }

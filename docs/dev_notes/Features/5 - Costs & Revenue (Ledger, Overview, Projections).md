@@ -12,8 +12,8 @@ Route `/finance`, with four tabs (`FINANCE_TABS` in `config/finance.ts`):
 
 | Tab | Route | What it does |
 |-----|-------|--------------|
-| Overview | `/finance?range=` | Period (3, 6, 12, 24 months, all time). Tiles: revenue, expenses, net, biggest cost. Revenue vs. expenses by month (side-by-side bars), running total (line with a zero mark), where the money goes / comes from (by category), revenue by release, and a "revenue by gig" placeholder until Gigs ships. |
-| Ledger | `/finance/ledger` | Filters in the URL: kind, category (once a kind is picked), release, period, search (description, payee, notes). Totals for everything matching. 50 entries per page. Table from `md` up, a list on phones. Add/edit in a dialog, two-step delete. |
+| Overview | `/finance?range=` | Period (3, 6, 12, 24 months, all time). Tiles: revenue, expenses, net, biggest cost. Revenue vs. expenses by month (side-by-side bars), running total (line with a zero mark), where the money goes / comes from (by category), revenue by release, and revenue by gig (top 10; Phase 5). |
+| Ledger | `/finance/ledger` | Filters in the URL: kind, category (once a kind is picked), release, gig (Phase 5), period, search (description, payee, notes). Entries linked to a gig link to it. Totals for everything matching. 50 entries per page. Table from `md` up, a list on phones. Add/edit in a dialog, two-step delete. |
 | Projections | `/finance/projections` | Sliders grouped as Fans, Streaming, Live, Merch, Other costs. Live tiles (break-even, net after N months, monthly net at the end, listeners at the end), running-total chart (with up to 4 saved scenarios to compare), revenue-by-source chart, and a month-by-month table. Save / save as new / delete scenarios, "Use my numbers", "Reset to defaults", "Ask the Band Manager about this". |
 | Import | `/finance/import` | The Music import wizard limited to reports with earnings (DistroKid, Bandcamp, any CSV), with "Earnings as revenue" ticked; plus past imports with Undo. |
 
@@ -23,7 +23,7 @@ Route `/finance`, with four tabs (`FINANCE_TABS` in `config/finance.ts`):
 
 | Model | Notes |
 |-------|-------|
-| `Transaction` | `kind` (expense/revenue), `category` (config id), `date` (day), `amount` + `currency`, `rate` (base units per 1 unit of `currency`), `baseAmount` (what totals add up), `description`, `payee`, `notes`, `releaseId` (SetNull), `source` (manual/import/ai), `importId` → `StatImport` (SetNull), `externalKey` (unique per band; set on imported entries). |
+| `Transaction` | `kind` (expense/revenue), `category` (config id), `date` (day), `amount` + `currency`, `rate` (base units per 1 unit of `currency`), `baseAmount` (what totals add up), `description`, `payee`, `notes`, `releaseId` (SetNull), `gigId` (SetNull; Phase 5, see `Features/6`), `source` (manual/import/ai), `importId` → `StatImport` (SetNull), `externalKey` (unique per band; set on imported entries). |
 | `Projection` | A saved scenario: `name`, `assumptions` (JSON, read back through `sanitizeAssumptions`). |
 | `StatImport` | Gains `transactionsImported`. Undo deletes the import's song numbers and ledger entries. |
 
@@ -67,7 +67,7 @@ costs      = ad spend + gigs × cost per gig + merch cost + fixed costs (+ one-t
 
 - **Break-even** = first month the running total is ≥ 0; **first profitable month** = first month with net > 0.
 - Inputs, ranges, steps, defaults, and groups: `PROJECTION_GROUPS` in `config/finance.ts`. `sanitizeAssumptions` fills gaps with defaults and clamps to ranges (saved JSON, AI input).
-- **Use my numbers** (`src/server/finance/baseline.ts`, last 6 full months): fixed costs = average monthly expenses excluding ads, travel, merch stock, and crew (modeled separately); ad spend = average "Ads & promotion"; listeners = average monthly streams ÷ streams per listener; payout = revenue ÷ streams over report rows that have both (needs ≥ 1,000 streams; Bandcamp excluded). The notice lists what was filled.
+- **Use my numbers** (`src/server/finance/baseline.ts`, last 6 full months): fixed costs = average monthly expenses excluding ads, travel, merch stock, and crew (modeled separately); ad spend = average "Ads & promotion"; listeners = average monthly streams ÷ streams per listener; payout = revenue ÷ streams over report rows that have both (needs ≥ 1,000 streams; Bandcamp excluded). Since Phase 5, played gigs also fill gigs per month, capacity, sell-through, ticket price, and cost per gig, and gig-linked expenses are left out of fixed costs. The notice lists what was filled.
 - **Ask the Band Manager** builds a prompt with every assumption and the results and opens `/manager?prompt=…` (a new chat with the box pre-filled).
 - The math runs in the browser on every change; saved scenarios are recomputed the same way for comparison.
 
@@ -77,7 +77,7 @@ costs      = ad spend + gigs × cost per gig + merch cost + fixed costs (+ one-t
 - Tools (`src/server/ai/tools/finance.ts`):
   - `get_financial_summary(months?)` (read): totals, by month, by category, revenue by release, 10 largest entries.
   - `run_projection(scenario?, changes?)` (read): starts from the defaults or a saved scenario, applies changes, returns assumptions, results, and milestones every 6 months.
-  - `add_transaction(kind, category, amount, currency?, date, description, payee?, release?)` (write): shown as a confirmation card (amount, kind, category, date); saved with source `ai` and converted like any entry.
+  - `add_transaction(kind, category, amount, currency?, date, description, payee?, release?, gigId?)` (write): shown as a confirmation card (amount, kind, category, date); saved with source `ai` and converted like any entry.
 - The prompt tells the AI the ledger may be incomplete, to offer `add_transaction` when money comes up, and to use `run_projection` for what-ifs.
 - `link_to_page` can open `finance`, `finance_ledger`, `finance_projections`, `finance_import`.
 
@@ -97,7 +97,6 @@ Reuses `src/components/music/charts/Charts.tsx`. Revenue is always chart slot 3 
 - Not tested against a live database, and the exchange-rate lookup hasn't run from the server (the endpoint was checked by hand).
 - One base currency for the whole app until Phase 8.
 - No general bank-statement import, recurring entries, receipts, budgets, or CSV export.
-- Revenue by gig and "gigs per month" defaults come with Phase 5.
 - Editing an imported entry is allowed, but importing the same report again overwrites it.
 - Music → Stats revenue still adds up only USD rows (song stats aren't converted); the Ledger is where money is converted.
 

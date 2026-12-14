@@ -11,6 +11,7 @@ export type MoneyInput = {
   date: string; // YYYY-MM-DD
   amount: number; // Base currency
   releaseId: string | null;
+  gigId?: string | null;
 };
 
 export type MonthMoney = { month: string; revenue: number; expense: number; net: number; cumulative: number };
@@ -22,6 +23,7 @@ export type FinanceSummary = {
   byMonth: MonthMoney[];
   byCategory: Record<TransactionKind, { id: string; label: string; value: number }[]>;
   byRelease: { releaseId: string; value: number }[]; // Revenue per release
+  byGig: { gigId: string; value: number }[]; // Revenue per gig
   count: number;
 };
 
@@ -58,6 +60,7 @@ export function summarizeMoney(rows: readonly MoneyInput[], months: readonly str
   const perMonth = new Map(months.map((m) => [m, { revenue: 0, expense: 0 }]));
   const perCategory: Record<TransactionKind, Map<string, number>> = { expense: new Map(), revenue: new Map() };
   const perRelease = new Map<string, number>();
+  const perGig = new Map<string, number>();
   let count = 0;
 
   for (const row of rows) {
@@ -69,6 +72,7 @@ export function summarizeMoney(rows: readonly MoneyInput[], months: readonly str
     if (row.kind === 'revenue' && row.releaseId) {
       perRelease.set(row.releaseId, (perRelease.get(row.releaseId) ?? 0) + row.amount);
     }
+    if (row.kind === 'revenue' && row.gigId) perGig.set(row.gigId, (perGig.get(row.gigId) ?? 0) + row.amount);
   }
 
   // Round each month first, so the months, the running total, and the totals all agree.
@@ -97,6 +101,7 @@ export function summarizeMoney(rows: readonly MoneyInput[], months: readonly str
     byRelease: [...perRelease]
       .map(([releaseId, value]) => ({ releaseId, value: round2(value) }))
       .sort((a, b) => b.value - a.value),
+    byGig: [...perGig].map(([gigId, value]) => ({ gigId, value: round2(value) })).sort((a, b) => b.value - a.value),
     count,
   };
 }
@@ -106,12 +111,12 @@ export function monthlyAverage(
   rows: readonly MoneyInput[],
   months: readonly string[],
   kind: TransactionKind,
-  filter: (category: string) => boolean = () => true,
+  filter: (category: string, row: MoneyInput) => boolean = () => true,
 ): number {
   if (months.length === 0) return 0;
   const inRange = new Set(months);
   const total = rows
-    .filter((r) => r.kind === kind && filter(r.category) && inRange.has(monthKey(r.date)))
+    .filter((r) => r.kind === kind && filter(r.category, r) && inRange.has(monthKey(r.date)))
     .reduce((s, r) => s + r.amount, 0);
   return round2(total / months.length);
 }

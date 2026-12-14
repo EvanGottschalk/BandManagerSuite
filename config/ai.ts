@@ -12,6 +12,7 @@ export const AI_FALLBACKS = 'default';
 // `chat` covers every chat persona (Band Manager now; promotion guides in Phases 6 and 7).
 export const AI_TASKS = {
   bio: { effort: 'medium', maxTokens: 16000 },
+  pitch: { effort: 'medium', maxTokens: 16000 },
   chat: { effort: 'high', maxTokens: 32000 },
 } as const;
 
@@ -86,6 +87,12 @@ export const AI_CONTEXT_LIMITS = {
   scenariosListed: 10, // Saved projection names listed in the context and tool results
   scenarioNameMaxChars: 80,
   projectionMilestoneEvery: 6, // run_projection returns every Nth month (plus the first and last)
+  upcomingGigs: 5, // Upcoming gigs listed in the chat context
+  gigsDefault: 20, // Gigs returned by get_gigs when the model gives no limit
+  gigsMax: 100,
+  gigMonthsDefault: 12, // Period for get_gig_performance and the context's "played" count
+  gigMonthsMax: 60,
+  venuesListed: 20, // Venue names returned when a venue isn't found
 } as const;
 
 // Manager notes (the Band Manager's memory). Kinds match the ManagerNoteKind enum in prisma/schema.prisma.

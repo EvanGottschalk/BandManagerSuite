@@ -93,6 +93,7 @@ export const LEDGER_PARAMS = {
   kind: 'kind',
   category: 'category',
   release: 'release',
+  gig: 'gig',
   range: 'range',
   query: 'q',
   page: 'page',
@@ -131,6 +132,7 @@ export const FINANCE_CHART = {
   heightPx: 280,
   topCategories: 8,
   topReleases: 10,
+  topGigs: 10,
 } as const;
 
 // ---------------------------------------------------------------------------

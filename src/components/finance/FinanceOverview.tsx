@@ -41,7 +41,9 @@ export function FinanceOverview({
   expenseCategories,
   revenueCategories,
   releases,
+  gigs,
 }: {
+  gigs: RankedItem[];
   rangeId: FinanceRangeId;
   currency: string;
   hasAny: boolean;
@@ -144,7 +146,11 @@ export function FinanceOverview({
               )}
             </ChartCard>
             <ChartCard title={FINANCE_COPY.revenueByGig}>
-              <p className="text-sm text-fg-muted">{FINANCE_COPY.revenueByGigSoon}</p>
+              {gigs.length ? (
+                <RankedBars items={gigs} format={format} />
+              ) : (
+                <p className="text-sm text-fg-muted">{FINANCE_COPY.revenueByGigEmpty}</p>
+              )}
             </ChartCard>
           </div>
         </>

@@ -16,7 +16,10 @@ import { dayString, loadStatInputs } from '@/server/music/queries';
 import { BASE_CURRENCY, TRANSACTION_CATEGORIES, TRANSACTION_KINDS } from '@config/finance';
 import { monthStart, summarizeMoney } from '@/lib/finance/summary';
 import { firstTransactionDate, loadMoneyInputs } from '@/server/finance/queries';
-import type { MediaKind } from '@/generated/prisma/client';
+import type { GigStatus, MediaKind } from '@/generated/prisma/client';
+import { GIG_STATUSES } from '@config/gigs';
+import { gigName, summarizePerformance, todayString } from '@/lib/gigs/gigs';
+import { countStaleGigs, loadPlayedGigs, placeOf } from '@/server/gigs/queries';
 import { comingSoonSections, linkablePages } from '@/lib/ai/pages';
 import type { ProfileLinks } from '@/lib/profile/links';
 import type { CompletenessResult } from '@/lib/profile/completeness';
@@ -24,8 +27,18 @@ import { prisma } from '@/server/db/client';
 import { getProfileData } from '@/server/profile/queries';
 import { buildBandContext, type BandContextInput } from '../context';
 
-/** Context slices a persona can ask for. Later phases add gigs and outreach. */
-export type ContextSlice = 'profile' | 'media' | 'catalog' | 'finance' | 'notes' | 'app';
+/** Context slices a persona can ask for. Later phases add outreach. */
+export type ContextSlice = 'profile' | 'media' | 'catalog' | 'gigs' | 'finance' | 'notes' | 'app';
+
+export type GigsContext = {
+  total: number;
+  venues: number;
+  upcomingCount: number;
+  upcoming: { id: string; date: string; name: string; place: string | null; status: GigStatus }[];
+  pipeline: { status: GigStatus; count: number }[]; // Open statuses only
+  played: { count: number; months: number; avgAttendance: number | null; avgSellThrough: number | null };
+  stale: number;
+};
 
 export type FinanceContext = {
   months: number;
@@ -59,8 +72,32 @@ export type ChatContextData = {
   mediaCounts: { kind: MediaKind; count: number; inEpk: number }[];
   notes: { kind: string; text: string; date: string }[];
   catalog?: CatalogContext;
+  gigs?: GigsContext;
   finance?: FinanceContext;
 };
+
+/** The gigs section of the chat context. Pure: exported for tests. */
+export function renderGigs(g: GigsContext): string {
+  if (g.total === 0) return `## ${L.gigs}\n${L.gigsEmpty}${g.venues ? `\n${L.venues(g.venues)}` : ''}`;
+  const lines: string[] = [];
+  if (g.upcoming.length) {
+    lines.push(
+      `${L.upcomingGigs(g.upcomingCount)}:`,
+      ...g.upcoming.map((u) => `- ${u.date}: ${u.name}${u.place ? ` (${u.place})` : ''}, ${u.status} [id ${u.id}]`),
+    );
+  } else {
+    lines.push(L.noUpcoming);
+  }
+  const open = g.pipeline.filter((p) => p.count > 0);
+  if (open.length) lines.push(`${L.pipeline}: ${open.map((p) => `${p.count} ${p.status}`).join(', ')}`);
+  const played = [L.playedRecently(g.played.count, g.played.months)];
+  if (g.played.avgAttendance !== null) played.push(`${g.played.avgAttendance} ${L.avgAttendance}`);
+  if (g.played.avgSellThrough !== null) played.push(`${g.played.avgSellThrough}% ${L.avgSellThrough}`);
+  lines.push(played.join(', '));
+  if (g.stale) lines.push(L.staleGigs(g.stale));
+  lines.push(L.venues(g.venues));
+  return `## ${L.gigs}\n${lines.join('\n')}`;
+}
 
 /** The money section of the chat context. Pure: exported for tests. */
 export function renderFinance(f: FinanceContext): string {
@@ -129,6 +166,7 @@ export function renderChatContext(data: ChatContextData, slices: readonly Contex
   }
 
   if (slices.includes('catalog') && data.catalog) sections.push(renderCatalog(data.catalog));
+  if (slices.includes('gigs') && data.gigs) sections.push(renderGigs(data.gigs));
   if (slices.includes('finance') && data.finance) sections.push(renderFinance(data.finance));
 
   if (slices.includes('notes')) {
@@ -216,9 +254,48 @@ export async function loadFinanceContext(bandId: string, now: Date = new Date())
   };
 }
 
+/** Gigs summary for the chat context: upcoming shows, pipeline, recent turnout. */
+export async function loadGigsContext(bandId: string, now: Date = new Date()): Promise<GigsContext> {
+  const today = todayString(now);
+  const months = AI_CONTEXT_LIMITS.gigMonthsDefault;
+  const [total, venues, upcoming, upcomingCount, byStatus, played, stale] = await Promise.all([
+    prisma.gig.count({ where: { bandId } }),
+    prisma.venue.count({ where: { bandId } }),
+    prisma.gig.findMany({
+      where: { bandId, date: { gte: new Date(`${today}T00:00:00Z`) }, status: { not: 'cancelled' } },
+      orderBy: { date: 'asc' },
+      take: AI_CONTEXT_LIMITS.upcomingGigs,
+      include: { venue: { select: { name: true, city: true, region: true, country: true } } },
+    }),
+    prisma.gig.count({ where: { bandId, date: { gte: new Date(`${today}T00:00:00Z`) }, status: { not: 'cancelled' } } }),
+    prisma.gig.groupBy({ by: ['status'], where: { bandId, status: { in: ['inquiry', 'hold', 'confirmed'] } }, _count: true }),
+    loadPlayedGigs(bandId, monthStart(monthsBack(months, now))),
+    countStaleGigs(bandId, today),
+  ]);
+  const perf = summarizePerformance(played, months);
+  return {
+    total,
+    venues,
+    upcomingCount,
+    upcoming: upcoming.map((g) => ({
+      id: g.id,
+      date: g.date.toISOString().slice(0, 10),
+      name: gigName({ title: g.title, venueName: g.venue?.name ?? null }),
+      place: placeOf(g.venue),
+      status: g.status,
+    })),
+    pipeline: GIG_STATUSES.filter((s) => s.open).map((s) => ({
+      status: s.id,
+      count: byStatus.find((b) => b.status === s.id)?._count ?? 0,
+    })),
+    played: { count: perf.played, months, avgAttendance: perf.avgAttendance, avgSellThrough: perf.avgSellThrough },
+    stale,
+  };
+}
+
 /** Loads everything the chat context needs for a band. */
 export async function loadChatContext(bandId: string, now: Date = new Date()): Promise<ChatContextData> {
-  const [{ band, profile, links, lineup, completeness }, media, notes, catalog, finance] = await Promise.all([
+  const [{ band, profile, links, lineup, completeness }, media, notes, catalog, gigs, finance] = await Promise.all([
     getProfileData(bandId),
     prisma.mediaAsset.groupBy({ by: ['kind', 'inEpk'], where: { bandId, status: 'ready' }, _count: true }),
     prisma.managerNote.findMany({
@@ -227,6 +304,7 @@ export async function loadChatContext(bandId: string, now: Date = new Date()): P
       take: AI_CONTEXT_LIMITS.notes,
     }),
     loadCatalogContext(bandId, now),
+    loadGigsContext(bandId, now),
     loadFinanceContext(bandId, now),
   ]);
 
@@ -259,6 +337,7 @@ export async function loadChatContext(bandId: string, now: Date = new Date()): P
     // Oldest first reads more naturally; we fetched newest first to keep the most recent.
     notes: notes.reverse().map((n) => ({ kind: n.kind, text: n.text, date: n.updatedAt.toISOString().slice(0, 10) })),
     catalog,
+    gigs,
     finance,
   };
 }

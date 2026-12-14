@@ -30,27 +30,33 @@ export function TransactionForm({
   bandId,
   transaction,
   releaseOptions,
+  gigOptions,
   defaultKind,
+  defaults,
   onDone,
 }: {
   bandId: string;
   transaction: TransactionView | null;
   releaseOptions: SelectOption[];
+  gigOptions: SelectOption[];
   defaultKind: TransactionKind;
+  /** Pre-filled values for a new entry (e.g. from a gig page: the gig, its date, a category). */
+  defaults?: { category?: string; date?: string; gigId?: string; currency?: string };
   onDone: () => void;
 }) {
   const [state, formAction, pending] = useActionState(saveTransactionAction, {} as TransactionFormState);
   const initial = state.values ?? {
     kind: transaction?.kind ?? defaultKind,
-    category: transaction?.category ?? '',
-    date: transaction?.date ?? today(),
+    category: transaction?.category ?? defaults?.category ?? '',
+    date: transaction?.date ?? defaults?.date ?? today(),
     amount: transaction ? String(transaction.amount) : '',
-    currency: transaction?.currency ?? BASE_CURRENCY,
+    currency: transaction?.currency ?? defaults?.currency ?? BASE_CURRENCY,
     rate: transaction && transaction.currency !== BASE_CURRENCY ? String(transaction.rate) : '',
     description: transaction?.description ?? '',
     payee: transaction?.payee ?? '',
     notes: transaction?.notes ?? '',
     releaseId: transaction?.releaseId ?? '',
+    gigId: transaction?.gigId ?? defaults?.gigId ?? '',
   };
   const errors = state.fieldErrors ?? {};
 
@@ -193,15 +199,16 @@ export function TransactionForm({
         <input type="hidden" name="rate" value="" />
       )}
 
+      <TextField
+        name="payee"
+        maxLength={TRANSACTION_LIMITS.payeeMaxLength}
+        label={LEDGER_COPY.payeeLabel[kind]}
+        labelAside={FORM_COPY.optional}
+        defaultValue={initial.payee}
+        error={errors.payee}
+      />
+
       <div className="grid gap-5 sm:grid-cols-2">
-        <TextField
-          name="payee"
-          maxLength={TRANSACTION_LIMITS.payeeMaxLength}
-          label={LEDGER_COPY.payeeLabel[kind]}
-          labelAside={FORM_COPY.optional}
-          defaultValue={initial.payee}
-          error={errors.payee}
-        />
         <SelectField
           name="releaseId"
           label={LEDGER_COPY.releaseLabel}
@@ -209,6 +216,14 @@ export function TransactionForm({
           options={[{ value: '', label: LEDGER_COPY.noRelease }, ...releaseOptions]}
           defaultValue={initial.releaseId}
           error={errors.releaseId}
+        />
+        <SelectField
+          name="gigId"
+          label={LEDGER_COPY.gigLabel}
+          labelAside={FORM_COPY.optional}
+          options={[{ value: '', label: LEDGER_COPY.noGig }, ...gigOptions]}
+          defaultValue={initial.gigId}
+          error={errors.gigId}
         />
       </div>
 

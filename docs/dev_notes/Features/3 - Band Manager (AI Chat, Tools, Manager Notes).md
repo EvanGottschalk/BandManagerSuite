@@ -59,7 +59,7 @@ The client (`useChatStream`) shows a **live copy** of the turn while it streams,
 
 ## 4. Context and tools
 
-**Context** (`src/server/ai/chat/context.ts`), as the second system block: today's date; the full profile (bios, influences, goals, contact email, links, EPK status, completeness and missing items) and lineup; media counts per kind (and how many are in the press kit); the 40 most recent manager notes; the pages the AI may link to; and the sections that are "coming soon" (so it doesn't pretend to have gig, music, or money data). Personas choose slices: `profile`, `media`, `catalog` (Phase 3: catalog counts, recent releases, 12-month totals, top tracks), `finance` (Phase 4: ledger totals, biggest costs, saved scenarios, category ids), `notes`, `app`. A new chat can open with a pre-filled message (`/manager?prompt=`).
+**Context** (`src/server/ai/chat/context.ts`), as the second system block: today's date; the full profile (bios, influences, goals, contact email, links, EPK status, completeness and missing items) and lineup; media counts per kind (and how many are in the press kit); the 40 most recent manager notes; the pages the AI may link to; and the sections that are "coming soon" (so it doesn't pretend to have gig, music, or money data). Personas choose slices: `profile`, `media`, `catalog` (Phase 3: catalog counts, recent releases, 12-month totals, top tracks), `gigs` (Phase 5: upcoming gigs with ids, pipeline counts, recent turnout, gigs needing an update, venue count), `finance` (Phase 4: ledger totals, biggest costs, saved scenarios, category ids), `notes`, `app`. A new chat can open with a pre-filled message (`/manager?prompt=`).
 
 **Tools** (`src/server/ai/tools/`):
 
@@ -74,7 +74,11 @@ The client (`useChatStream`) shows a **live copy** of the turn while it streams,
 | `compare_tracks` | read | 2–8 tracks on one metric, month by month (Phase 3) |
 | `get_financial_summary` | read | Ledger totals, by month, category, and release, and the largest entries (Phase 4; see `Features/5 - Costs & Revenue (Ledger, Overview, Projections).md`) |
 | `run_projection` | read | Runs the Projections model from the defaults or a saved scenario with changes (Phase 4) |
-| `add_transaction` | write | Adds a ledger entry after the user confirms (Phase 4) |
+| `add_transaction` | write | Adds a ledger entry after the user confirms (Phase 4); can link it to a gig (Phase 5) |
+| `get_gigs` | read | Upcoming, past, or all gigs with schedule, deal, turnout, and net (Phase 5; see `Features/6 - Gigs (Shows, Calendar, Pipeline, Venues, Booking Pitches).md`) |
+| `get_gig_performance` | read | How played shows went: frequency, attendance, sell-through, money, top venues (Phase 5) |
+| `draft_booking_pitch` | read | Gathers the facts for a booking pitch to a venue (stats, live draw at similar venues, EPK link); the AI writes the email (Phase 5) |
+| `create_gig` | write | Adds a gig (finding or creating the venue by name) after the user confirms; the card links to it (Phase 5) |
 
 Each tool's input is a zod schema, sent to the API as JSON Schema and validated again before the handler runs. Tool descriptions the model reads are in `config/ai_prompts.ts` (`TOOL_DESCRIPTIONS`, `TOOL_FIELD_DESCRIPTIONS`, `TOOL_RESULT_TEXT`). Later phases add tools to the registry and list them in the persona.
 

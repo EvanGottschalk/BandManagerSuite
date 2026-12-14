@@ -3,6 +3,7 @@ import type { Prisma, TransactionKind, TransactionSource } from '@/generated/pri
 import { categoryLabel, type MoneyInput } from '@/lib/finance/summary';
 import { sanitizeAssumptions, type ProjectionAssumptions } from '@/lib/finance/projection';
 import { prisma } from '@/server/db/client';
+import { gigOptionLabel } from '@/server/gigs/queries';
 
 // Reads for the Costs & Revenue pages and the AI tools. Every query is scoped to one band.
 
@@ -13,7 +14,7 @@ const utcDay = (value: string) => new Date(`${value}T00:00:00Z`);
 export async function loadMoneyInputs(bandId: string, since: string | null): Promise<MoneyInput[]> {
   const rows = await prisma.transaction.findMany({
     where: { bandId, ...(since ? { date: { gte: utcDay(since) } } : {}) },
-    select: { kind: true, category: true, date: true, baseAmount: true, releaseId: true },
+    select: { kind: true, category: true, date: true, baseAmount: true, releaseId: true, gigId: true },
   });
   return rows.map((r) => ({
     kind: r.kind,
@@ -21,6 +22,7 @@ export async function loadMoneyInputs(bandId: string, since: string | null): Pro
     date: day(r.date),
     amount: Number(r.baseAmount),
     releaseId: r.releaseId,
+    gigId: r.gigId,
   }));
 }
 
@@ -34,6 +36,7 @@ export type LedgerFilters = {
   kind: TransactionKind | null;
   category: string | null;
   releaseId: string | null;
+  gigId?: string | null;
   since: string | null; // YYYY-MM-DD
   query: string | null;
 };
@@ -53,6 +56,8 @@ export type TransactionView = {
   notes: string | null;
   releaseId: string | null;
   releaseTitle: string | null;
+  gigId: string | null;
+  gigLabel: string | null;
   source: TransactionSource;
 };
 
@@ -62,6 +67,7 @@ function ledgerWhere(bandId: string, f: LedgerFilters): Prisma.TransactionWhereI
     ...(f.kind ? { kind: f.kind } : {}),
     ...(f.category ? { category: f.category } : {}),
     ...(f.releaseId ? { releaseId: f.releaseId } : {}),
+    ...(f.gigId ? { gigId: f.gigId } : {}),
     ...(f.since ? { date: { gte: utcDay(f.since) } } : {}),
     ...(f.query
       ? {
@@ -84,7 +90,10 @@ export async function listTransactions(bandId: string, filters: LedgerFilters, p
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
       skip: (page - 1) * LEDGER_PAGE_SIZE,
       take: LEDGER_PAGE_SIZE,
-      include: { release: { select: { title: true } } },
+      include: {
+        release: { select: { title: true } },
+        gig: { select: { title: true, date: true, venue: { select: { name: true } } } },
+      },
     }),
     prisma.transaction.count({ where }),
     prisma.transaction.groupBy({ by: ['kind'], where, _sum: { baseAmount: true } }),
@@ -105,6 +114,8 @@ export async function listTransactions(bandId: string, filters: LedgerFilters, p
     notes: r.notes,
     releaseId: r.releaseId,
     releaseTitle: r.release?.title ?? null,
+    gigId: r.gigId,
+    gigLabel: r.gig ? gigOptionLabel(r.gig.title, r.gig.venue?.name ?? null, r.gig.date) : null,
     source: r.source,
   }));
   return { items, count, totals: { revenue: sum('revenue'), expense: sum('expense') } };

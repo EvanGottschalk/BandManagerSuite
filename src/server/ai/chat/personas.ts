@@ -14,17 +14,21 @@ export type Persona = {
 export const PERSONAS: Partial<Record<ChatSectionId, Persona>> = {
   band_manager: {
     systemPrompt: BAND_MANAGER_SYSTEM_PROMPT,
-    slices: ['profile', 'media', 'catalog', 'finance', 'notes', 'app'],
+    slices: ['profile', 'media', 'catalog', 'gigs', 'finance', 'notes', 'app'],
     tools: [
       'get_profile_gaps',
       'list_media',
       'list_catalog',
       'get_track_stats',
       'compare_tracks',
+      'get_gigs',
+      'get_gig_performance',
+      'draft_booking_pitch',
       'get_financial_summary',
       'run_projection',
       'save_manager_note',
       'add_transaction',
+      'create_gig',
       'link_to_page',
     ],
   },

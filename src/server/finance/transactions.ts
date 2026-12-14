@@ -7,7 +7,7 @@ import type { TransactionInput } from './schema';
 
 // Saving ledger entries, shared by the Ledger form and the Band Manager's add_transaction tool.
 
-export type SaveTransactionError = 'notFound' | 'release' | 'rate' | 'limit';
+export type SaveTransactionError = 'notFound' | 'release' | 'gig' | 'rate' | 'limit';
 export type SaveTransactionResult = { ok: true; id: string; rate: number; baseAmount: number } | { ok: false; error: SaveTransactionError };
 
 /** Creates an entry (no `id`) or updates one, converting to the base currency. */
@@ -20,6 +20,10 @@ export async function saveTransaction(
   if (input.releaseId) {
     const release = await prisma.release.findFirst({ where: { id: input.releaseId, bandId }, select: { id: true } });
     if (!release) return { ok: false, error: 'release' };
+  }
+  if (input.gigId) {
+    const gig = await prisma.gig.findFirst({ where: { id: input.gigId, bandId }, select: { id: true } });
+    if (!gig) return { ok: false, error: 'gig' };
   }
 
   const rate = input.currency === BASE_CURRENCY ? 1 : (input.rate ?? (await getExchangeRate(input.currency, BASE_CURRENCY, input.date)));
@@ -38,6 +42,7 @@ export async function saveTransaction(
     payee: input.payee,
     notes: input.notes,
     releaseId: input.releaseId,
+    gigId: input.gigId,
   };
 
   if (options.id) {

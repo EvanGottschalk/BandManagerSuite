@@ -1,5 +1,6 @@
 import { PROFILE_TABS } from '@config/band_profile';
 import { FINANCE_TABS } from '@config/finance';
+import { GIGS_TABS } from '@config/gigs';
 import { MUSIC_TABS } from '@config/music';
 import { BUILT_THROUGH_PHASE, NAV_SECTIONS, PAGE_LABEL_SEPARATOR, type NavSectionId } from '@config/navigation';
 
@@ -12,6 +13,7 @@ const builtSections = () => NAV_SECTIONS.filter((s) => s.plannedPhase <= BUILT_T
 const SECTION_TABS: { section: NavSectionId; tabs: readonly { id: string; label: string; href: string }[] }[] = [
   { section: 'profile', tabs: PROFILE_TABS },
   { section: 'music', tabs: MUSIC_TABS },
+  { section: 'gigs', tabs: GIGS_TABS },
   { section: 'finance', tabs: FINANCE_TABS },
 ];
 

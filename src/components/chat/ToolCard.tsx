@@ -1,19 +1,20 @@
 'use client';
 
-import { ArrowRight, Check, NotebookPen, ReceiptText, Search, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, NotebookPen, ReceiptText, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { MANAGER_NOTE_KINDS } from '@config/ai';
-import { CHAT_COPY, LEDGER_COPY, NOTES_COPY, TOOL_CARD_COPY } from '@config/copy';
+import { CHAT_COPY, GIG_COPY, GIGS_COPY, LEDGER_COPY, NOTES_COPY, TOOL_CARD_COPY } from '@config/copy';
 import { BASE_CURRENCY, TRANSACTION_KINDS } from '@config/finance';
+import { GIG_BILLINGS, GIG_DEFAULTS, GIG_STATUSES } from '@config/gigs';
 import { ICON_SIZE } from '@config/ui_config';
-import type { TransactionKind } from '@/generated/prisma/enums';
+import type { GigStatus, TransactionKind } from '@/generated/prisma/enums';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { ThreeDotLoader } from '@/components/ui/ThreeDotLoader';
 import type { ChatPart } from '@/lib/ai/chat';
 import { cn } from '@/lib/cn';
 import { categoryLabel } from '@/lib/finance/summary';
-import { formatDay, formatMoney } from '@/lib/format';
+import { formatClock, formatDay, formatMoney } from '@/lib/format';
 
 type ToolPart = Extract<ChatPart, { type: 'tool' }>;
 
@@ -37,7 +38,59 @@ export function ToolCard({
   if (part.name === 'link_to_page') return <PageLinkCard part={part} />;
   if (part.name === 'save_manager_note') return <NoteCard part={part} decision={decision} onDecide={onDecide} />;
   if (part.name === 'add_transaction') return <TransactionCard part={part} decision={decision} onDecide={onDecide} />;
+  if (part.name === 'create_gig') return <GigCard part={part} decision={decision} onDecide={onDecide} />;
   return <LookupChip part={part} />;
+}
+
+const isGigStatus = (v: unknown): v is GigStatus => GIG_STATUSES.some((s) => s.id === v);
+
+/** A gig the AI wants to add: date, venue, status, slot, and deal. Links to it once saved. */
+function GigCard({ part, decision, onDecide }: DecisionProps) {
+  const input = isRecord(part.input) ? part.input : {};
+  const text = (key: string) => (typeof input[key] === 'string' ? (input[key] as string) : null);
+  const num = (key: string) => (typeof input[key] === 'number' ? (input[key] as number) : null);
+  const status = isGigStatus(input.status) ? input.status : GIG_DEFAULTS.status;
+  const date = text('date');
+  const currency = text('currency') ?? BASE_CURRENCY;
+  const fee = num('fee');
+  const percent = num('dealPercent');
+  const billing = GIG_BILLINGS.find((b) => b.id === input.billing)?.label;
+  const data = isRecord(part.data) ? part.data : null;
+  const href = part.status === 'ok' && typeof data?.href === 'string' && data.href.startsWith('/') ? data.href : null;
+
+  return (
+    <ActionCard
+      part={part}
+      decision={decision}
+      onDecide={onDecide}
+      icon={<CalendarDays size={ICON_SIZE.button} className="text-purple" />}
+      title={TOOL_CARD_COPY.create_gig}
+      badge={GIG_STATUSES.find((s) => s.id === status)!.label}
+    >
+      <p className="text-sm font-medium">
+        {date && DAY_TEXT.test(date)
+          ? GIG_COPY.optionLabel(formatDay(new Date(`${date}T00:00:00Z`)), text('title') ?? text('venue') ?? GIG_COPY.untitled)
+          : (text('title') ?? text('venue') ?? GIG_COPY.untitled)}
+      </p>
+      <p className="text-xs text-fg-muted">
+        {[
+          text('title') ? text('venue') : null,
+          text('city'),
+          billing,
+          text('setTime') && GIGS_COPY.setAt(formatClock(text('setTime')!)),
+          fee !== null ? formatMoney(fee, currency) : percent !== null ? GIG_COPY.percent(percent) : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      {href && (
+        <Link href={href} className={buttonClasses('secondary', 'sm', 'self-start')}>
+          {TOOL_CARD_COPY.openGig}
+          <ArrowRight size={ICON_SIZE.button} />
+        </Link>
+      )}
+    </ActionCard>
+  );
 }
 
 function PageLinkCard({ part }: { part: ToolPart }) {
