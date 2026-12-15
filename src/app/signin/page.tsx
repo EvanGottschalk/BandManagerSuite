@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { SIGN_IN_COPY } from '@config/copy';
 import { DEFAULT_ROUTE } from '@config/navigation';
 import { DEMO_USER } from '@config/demo_data';
+import { SIGN_IN_NEXT_PARAM } from '@config/settings';
+import { safeNextPath } from '@/lib/settings';
 import { CenteredFrame } from '@/components/brand/CenteredFrame';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -20,13 +22,17 @@ export const metadata: Metadata = { title: SIGN_IN_COPY.title };
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (await getCurrentUser()) redirect(DEFAULT_ROUTE);
+  const params = await searchParams;
+  // Where to land after signing in (an invite link); only paths on this site.
+  const next = safeNextPath(params[SIGN_IN_NEXT_PARAM]);
+  if (await getCurrentUser()) redirect(next ?? DEFAULT_ROUTE);
 
-  const { error } = await searchParams;
+  const error = params.error;
   const methods = getAuthMethods();
   const anyMethod = methods.google || methods.email || methods.dev;
+  const nextField = next ? <input type="hidden" name={SIGN_IN_NEXT_PARAM} value={next} /> : null;
 
   return (
     <CenteredFrame>
@@ -44,6 +50,7 @@ export default async function SignInPage({
 
         {methods.google && (
           <form action={signInWithGoogleAction}>
+            {nextField}
             <Button type="submit" variant="secondary" size="lg" className="w-full">
               {SIGN_IN_COPY.googleButton}
             </Button>
@@ -54,6 +61,7 @@ export default async function SignInPage({
 
         {methods.email && (
           <form action={signInWithEmailAction} className="flex flex-col gap-3">
+            {nextField}
             <TextField
               name="email"
               type="email"
@@ -73,6 +81,7 @@ export default async function SignInPage({
             action={signInAsDeveloperAction}
             className="flex flex-col gap-3 rounded-control border border-dashed border-line p-4"
           >
+            {nextField}
             <div>
               <p className="text-sm font-semibold">{SIGN_IN_COPY.devTitle}</p>
               <p className="mt-0.5 text-xs text-fg-subtle">{SIGN_IN_COPY.devHint}</p>

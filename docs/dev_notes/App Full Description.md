@@ -50,7 +50,21 @@ A ledger of expenses and income with categories, plus dashboards showing spend v
 ### Settings
 Account, bands and membership (invite members, assign roles), light/dark appearance, connected platforms, AI preferences (tone, budget), notifications, and data export.
 
+*Built so far (Phase 8):*
+- **Account:** edit your name, see how you sign in and your bands, show the welcome tour again, sign out, or delete your account. Bands where you're the only member go with it, and you can't leave a band without an owner.
+- **Band & members:** rename the band, change roles (owner, member, viewer), remove people, leave, or delete the band.
+- **Invites:** owners create invite links, emailed when email is set up or copied by hand. Each works once and expires in a week. Someone who isn't signed in signs in and lands right back on the invite.
+- **Appearance & app:** pick the theme and install the app on this device.
+- **Connections:** Spotify, every social account, and email sending in one list, with status, last sync, Sync now, and Disconnect.
+- **AI:**
+  - A **writing voice** for the band (a tone plus style notes) that every AI writer and chat follows.
+  - Owners can lower the monthly AI allowance.
+  - Usage is shown by feature, by person, and over six months.
+- **Notifications:** turn on push notifications per device, and choose push or email per event for each band. The events are a post that failed, a post that went out, follow-ups due, a gig tomorrow, the AI allowance running low, and someone joining.
+- **Data:** download everything as one JSON file, or CSVs of money, contacts, gigs, tracks, and posts.
+
 ### Everywhere
 - Clean, futuristic design inspired by the Night Delay logo: black and cream, with purple and green accents, pill shapes, and thin outlines. Light and dark modes.
-- Fully responsive, with layouts tuned for both desktop and mobile. Installable on phones as a PWA.
+- Fully responsive, with layouts tuned for both desktop and mobile. Installable on phones and desktops as a PWA (since Phase 8): it opens in its own window, shows an offline page when there's no connection, and can send push notifications.
+- A welcome tour on first sign-in walks through every section and ends with a getting-started checklist (Phase 8).
 - Multi-band: one account can belong to several bands and switch between them.

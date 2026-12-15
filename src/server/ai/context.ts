@@ -12,6 +12,8 @@ export type BandContextInput = {
   bioShort: string | null;
   bioLong: string | null;
   members: readonly { name: string; role: string | null }[];
+  /** The band's writing voice from Settings → AI (src/lib/settings.ts bandVoice), if set. */
+  voice?: string | null;
 };
 
 const clip = (text: string) => text.slice(0, AI_CONTEXT_FIELD_MAX_CHARS);
@@ -41,5 +43,6 @@ export function buildBandContext(band: BandContextInput, options: { includeBios:
   if (options.includeBios) {
     lines.push(line(L.shortBio, band.bioShort), line(L.longBio, band.bioLong));
   }
+  if (band.voice?.trim()) lines.push(line(L.voice, band.voice));
   return lines.join('\n');
 }

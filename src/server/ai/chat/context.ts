@@ -25,6 +25,7 @@ import { loadSocialContext, type SocialContext } from '@/server/social/queries';
 import { comingSoonSections, linkablePages } from '@/lib/ai/pages';
 import type { ProfileLinks } from '@/lib/profile/links';
 import type { CompletenessResult } from '@/lib/profile/completeness';
+import { bandVoice } from '@/lib/settings';
 import { prisma } from '@/server/db/client';
 import { getProfileData } from '@/server/profile/queries';
 import { buildBandContext, type BandContextInput } from '../context';
@@ -379,6 +380,7 @@ export async function loadChatContext(bandId: string, now: Date = new Date()): P
       bioShort: profile?.bioShort ?? null,
       bioLong: profile?.bioLong ?? null,
       members: lineup.map((m) => ({ name: m.name, role: m.role })),
+      voice: bandVoice(band.aiTone, band.aiVoiceNotes),
     },
     contactEmail: profile?.contactEmail ?? null,
     links,

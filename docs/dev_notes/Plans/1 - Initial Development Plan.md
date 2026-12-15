@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** Phases 0–7 built (2026-12-08 to 2026-12-14). None has been tested against a live database yet (see the open items under each phase). Phase 8 is next.
+**Status:** Phases 0–8 built (2026-12-08 to 2026-12-14). None has been tested against a live database yet (see the open items under each phase). Phase 9 is next.
 **Created:** 2026-12-07 · **Updated:** 2026-12-14
 **Source:** `docs/dev_notes/App Initial Description.md`
 
@@ -303,7 +303,43 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - Analytics: follower growth per platform, engagement by post, best time to post, and top-performing content types. Comparison charts and simple trend projections.
 - **Social Media Guide chat** in a side panel.
 
-### Phase 8: Settings, PWA, Polish
+### Phase 8: Settings, PWA, Polish ✅ (built 2026-12-14)
+
+> **Where the build differs from this plan** (see `Features/9 - Settings, Installable App & Polish (Account, Members, Invites, AI, Notifications, Data, PWA, Tour).md`):
+> - **Settings tabs:** Account, Band & members, Appearance & app, Connections, AI, Notifications, Data, each its own page under `/settings`.
+> - **Invites are one-time links:**
+>   - Only a hash is stored, and the link expires in 7 days.
+>   - They're emailed when email is set up; otherwise they're copied by hand.
+>   - Anyone with the link can join; the email is informational.
+>   - Sign-in now honors a safe `?next=` so the invite opens again after signing in.
+> - **Ownership rules:** a band always keeps an owner. Account deletion removes bands where you're the only member, and is blocked while you're the only owner of a band with others in it. Band deletion requires typing the name.
+> - **AI preferences:**
+>   - A band-wide **writing voice** (tone plus style notes) goes into every AI prompt: bios, pitches, posts, and chat.
+>   - Owners can **lower** the monthly allowance, not raise it above the config default.
+>   - Usage is shown by feature, by person, and over six months.
+> - **Notifications:**
+>   - Six events, with per-person, per-band push and email choices.
+>   - Web push uses VAPID (`web-push`). Email goes through Resend (`NOTIFY_FROM_EMAIL`).
+>   - A `NotificationLog` keeps any event from notifying twice. A daily digest at 08:00 UTC sends follow-ups due and tomorrow's gigs.
+>   - There's no in-app inbox (Future list).
+> - **Connected platforms in Settings** are an overview. Status, sync, and disconnect are available there; connecting stays in the section that owns each platform.
+> - **Data export:** a full JSON file plus five CSVs (formula-safe). Tokens and media files are never included.
+> - **PWA:**
+>   - Icons are drawn at request time from theme config; there are no image files.
+>   - The service worker is served from config at `/sw.js` and only registered in production builds.
+>   - Pages load from the network first with an offline fallback; build files load from the cache first; `/api/` is never touched.
+>   - Install buttons appear in Settings and the account menu, with iOS instructions.
+> - **Onboarding tour:**
+>   - A welcome modal walks through every section and ends with a getting-started checklist built from the band's data. There's no spotlight overlay.
+>   - It shows once, and Settings → Account can show it again.
+> - **Polish:**
+>   - Loading and error states inside the app frame, a skip link, and site-wide reduced motion.
+>   - Native radio inputs for the pickers.
+>   - A light performance pass, with no bundle measurements (Phase 9).
+> - **Open item:** not tested against a live database, real push services, or Resend.
+>   - Run `npm run db:migrate -- --name settings_pwa`.
+>   - Typecheck, lint, 201 unit tests, the production build, and a route smoke test pass.
+
 - Settings: account, bands and membership (invite, roles), theme, connected platforms (connect, disconnect, sync status), AI preferences (tone, monthly budget), notifications, and data export.
 - PWA: manifest, icons, offline shell, add to home screen, and web push notifications where supported.
 - Accessibility pass, performance pass, error and empty states, and an onboarding tour.
@@ -345,4 +381,6 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - ✅ `Features/5 - Costs & Revenue (Ledger, Overview, Projections).md` (Phase 4)
 - ✅ `Features/6 - Gigs (Shows, Calendar, Pipeline, Venues, Booking Pitches).md` (Phase 5)
 - ✅ `Features/7 - Direct Promotion (Contacts, Campaigns, AI Pitches, Sending, Guide).md` (Phase 6)
+- ✅ `Features/8 - Social Media Promotion (Posts, Generator, Calendar, Publishing, Analytics, Guide).md` (Phase 7)
+- ✅ `Features/9 - Settings, Installable App & Polish (Account, Members, Invites, AI, Notifications, Data, PWA, Tour).md` (Phase 8)
 - ⏳ More `Features/*.md` files as each feature is built

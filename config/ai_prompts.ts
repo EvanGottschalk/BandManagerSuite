@@ -40,6 +40,8 @@ export const BAND_CONTEXT_LABELS = {
   epkLive: 'published',
   epkOff: 'not published',
   notProvided: '(not provided)',
+  // Settings → AI (Phase 8). Only included when the band set one.
+  voice: 'The band’s writing voice (follow it in anything you write for them)',
 } as const;
 
 // ---------------------------------------------------------------------------

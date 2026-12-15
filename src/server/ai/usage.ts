@@ -4,7 +4,9 @@ import {
   AI_MONTHLY_TOKEN_BUDGET_PER_BAND,
   type AiTask,
 } from '@config/ai';
+import { effectiveBudget } from '@/lib/settings';
 import { prisma } from '@/server/db/client';
+import { notifyBudgetLow } from '@/server/notify/events';
 
 /** Token counts from one API response (the fields we budget on). */
 export type TokenUsage = {
@@ -35,12 +37,15 @@ export function budgetStatus(used: number, budget: number = AI_MONTHLY_TOKEN_BUD
   return { used, budget, ratio, exhausted: ratio >= 1, low: ratio >= AI_BUDGET_WARNING_RATIO };
 }
 
-/** This month's usage for a band against its budget. */
+/** This month's usage for a band against its budget (its own from Settings → AI, else the default). */
 export async function getBudgetStatus(bandId: string): Promise<BudgetStatus> {
-  const totals = await prisma.aiUsage.aggregate({
-    where: { bandId, createdAt: { gte: monthStart() } },
-    _sum: { inputTokens: true, outputTokens: true, cacheReadTokens: true, cacheWriteTokens: true },
-  });
+  const [totals, band] = await Promise.all([
+    prisma.aiUsage.aggregate({
+      where: { bandId, createdAt: { gte: monthStart() } },
+      _sum: { inputTokens: true, outputTokens: true, cacheReadTokens: true, cacheWriteTokens: true },
+    }),
+    prisma.band.findUnique({ where: { id: bandId }, select: { aiMonthlyBudget: true } }),
+  ]);
   const s = totals._sum;
   return budgetStatus(
     budgetTokens({
@@ -49,6 +54,7 @@ export async function getBudgetStatus(bandId: string): Promise<BudgetStatus> {
       cacheReadTokens: s.cacheReadTokens ?? 0,
       cacheWriteTokens: s.cacheWriteTokens ?? 0,
     }),
+    effectiveBudget(band?.aiMonthlyBudget),
   );
 }
 
@@ -75,5 +81,9 @@ export async function recordUsage(entry: {
     });
   } catch (error) {
     console.error('[ai] failed to record usage', error);
+    return;
   }
+  // Tell the owners once a month when the allowance runs low (notifyBand never throws).
+  const status = await getBudgetStatus(entry.bandId).catch(() => null);
+  if (status?.low) await notifyBudgetLow(entry.bandId, status);
 }

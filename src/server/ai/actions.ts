@@ -2,6 +2,7 @@
 
 import { PROFILE_FORM_LIMITS } from '@config/band_profile';
 import { AI_ERROR_COPY, VALIDATION_COPY } from '@config/copy';
+import { bandVoice } from '@/lib/settings';
 import { authorizeBand } from '@/server/auth/guard';
 import { prisma } from '@/server/db/client';
 import { aiErrorMessage } from './client';
@@ -55,6 +56,7 @@ export async function generateBioAction(
         bioShort: p?.bioShort ?? null,
         bioLong: p?.bioLong ?? null,
         members: band.lineup,
+        voice: bandVoice(band.aiTone, band.aiVoiceNotes),
       },
       length,
       mode,

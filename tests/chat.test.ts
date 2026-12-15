@@ -191,8 +191,10 @@ describe('tools', () => {
     const ctx = { bandId: 'b', userId: 'u', role: 'viewer' as const };
     const result = await executeTool('link_to_page', { page: 'profile_media' }, ctx);
     expect(result).toMatchObject({ status: 'ok', data: { href: '/profile/media' } });
-    expect((await executeTool('link_to_page', { page: 'settings' }, ctx)).status).toBe('error');
+    // Every section is built since Phase 8, so an unknown page is the error case.
+    expect((await executeTool('link_to_page', { page: 'mixing_desk' }, ctx)).status).toBe('error');
     expect(await executeTool('link_to_page', { page: 'social_calendar' }, ctx)).toMatchObject({ status: 'ok', data: { href: '/promotion/social/calendar' } });
+    expect(await executeTool('link_to_page', { page: 'settings_band' }, ctx)).toMatchObject({ status: 'ok', data: { href: '/settings/band' } });
     const ids = linkablePages().map((p) => p.id);
     for (const s of NAV_SECTIONS.filter((n) => n.plannedPhase > BUILT_THROUGH_PHASE)) expect(ids).not.toContain(s.id);
     expect(comingSoonSections().length).toBe(NAV_SECTIONS.filter((n) => n.plannedPhase > BUILT_THROUGH_PHASE).length);

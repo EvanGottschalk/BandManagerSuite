@@ -7,6 +7,7 @@ import { SOCIAL_GENERATOR, SOCIAL_GOALS, SOCIAL_TONES, type SocialGoalId, type S
 import { SITE_URL } from '@config/site_metadata';
 import { gigName } from '@/lib/gigs/gigs';
 import { formatMoney } from '@/lib/format';
+import { bandVoice } from '@/lib/settings';
 import { grandTotal, monthlyTotals, monthsBack, rangeStart, totalsByTrack } from '@/lib/music/stats';
 import { SOCIAL_OUTPUT_SCHEMA, buildSocialPrompt, normalizeGenerated, type GeneratedPost, type SocialMaterial } from '@/lib/social/generate';
 import { getAnthropic } from '@/server/ai/client';
@@ -86,6 +87,7 @@ export async function loadSocialMaterial(
           bioShort: profile?.bioShort ?? null,
           bioLong: profile?.bioLong ?? null,
           members: lineup.map((m) => ({ name: m.name, role: m.role })),
+          voice: bandVoice(band.aiTone, band.aiVoiceNotes),
         },
         { includeBios: true },
       ),

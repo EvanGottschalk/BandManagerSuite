@@ -10,6 +10,7 @@ import { monthStart } from '@/lib/finance/summary';
 import { dealInfo, similarDraw, summarizePerformance } from '@/lib/gigs/gigs';
 import { buildPitchPrompt, parsePitch, type PitchMaterial } from '@/lib/gigs/pitch';
 import { formatMoney } from '@/lib/format';
+import { bandVoice } from '@/lib/settings';
 import { grandTotal, monthlyTotals, monthsBack, rangeStart, totalsByTrack } from '@/lib/music/stats';
 import { getAnthropic } from '@/server/ai/client';
 import { buildBandContext } from '@/server/ai/context';
@@ -77,6 +78,7 @@ export async function loadPitchMaterial(bandId: string, target: PitchTarget, now
         bioShort: profile?.bioShort ?? null,
         bioLong: profile?.bioLong ?? null,
         members: lineup.map((m) => ({ name: m.name, role: m.role })),
+        voice: bandVoice(band.aiTone, band.aiVoiceNotes),
       },
       { includeBios: true },
     ),

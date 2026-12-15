@@ -3,6 +3,7 @@ import { prisma } from '@/server/db/client';
 import { isSpotifyConfigured } from '@/server/integrations/spotify/client';
 import { syncSpotifyCatalog } from '@/server/integrations/spotify/sync';
 import { isOutreachEmailConfigured } from '@/server/outreach/email';
+import { notifyPostOutcome, runDailyDigest } from '@/server/notify/events';
 import { findDueMessages, sendOutreachMessage } from '@/server/outreach/send';
 import { syncSocialBand } from '@/server/social/connections';
 import { advancePublish, findDuePosts } from '@/server/social/publish';
@@ -106,8 +107,19 @@ export const socialPublishPost = inngest.createFunction(
   async ({ event, step }) => {
     const postId = String((event.data as { postId?: unknown }).postId ?? '');
     if (!postId) return null;
-    return step.run('publish', () => advancePublish(postId, null, 'job'));
+    const run = await step.run('publish', () => advancePublish(postId, null, 'job'));
+    if (run.status === 'posted' || run.status === 'failed') {
+      const outcome = run.status;
+      await step.run('notify', () => notifyPostOutcome(postId, outcome));
+    }
+    return run;
   },
+);
+
+// Every morning: follow-ups due today and tomorrow's confirmed gigs, to whoever wants to know.
+export const notifyDailyDigest = inngest.createFunction(
+  { id: 'notify-daily-digest', triggers: [{ cron: JOB_SCHEDULES.notifyDailyDigest }] },
+  async ({ step }) => step.run('digest', () => runDailyDigest()),
 );
 
 // Every day: one "sync this band" event per band with a connected social account.
@@ -156,4 +168,5 @@ export const JOB_FUNCTIONS = [
   socialPublishPost,
   socialDailySync,
   socialSyncBand,
+  notifyDailyDigest,
 ];

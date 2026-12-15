@@ -67,6 +67,7 @@ export const JOB_SCHEDULES = {
   outreachScheduledSends: '*/10 * * * *', // Every 10 minutes: send scheduled outreach emails that are due
   socialScheduledPosts: '*/5 * * * *', // Every 5 minutes: publish scheduled posts that are due
   socialDailySync: 'TZ=UTC 0 7 * * *', // Every day at 07:00 UTC: followers and post numbers
+  notifyDailyDigest: 'TZ=UTC 0 8 * * *', // Every day at 08:00 UTC: follow-ups due, tomorrow's gigs
 } as const;
 
 export const JOB_LIMITS = {

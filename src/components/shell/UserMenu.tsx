@@ -1,12 +1,13 @@
 'use client';
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { Check, LogOut, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
+import { Check, Download, LogOut, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
 import { useState, useTransition } from 'react';
-import { SHELL_COPY, THEME_COPY } from '@config/copy';
+import { PWA_COPY, SHELL_COPY, THEME_COPY } from '@config/copy';
 import { THEME_PREFERENCES, type ThemePreference } from '@config/theme';
 import { ICON_SIZE } from '@config/ui_config';
 import { applyThemeToDocument } from '@/lib/client/dom';
+import { promptInstall, useInstallState } from '@/lib/client/pwa';
 import { cn } from '@/lib/cn';
 import { isThemePreference } from '@/lib/theme/css';
 import { signOutAction } from '@/server/auth/actions';
@@ -30,6 +31,7 @@ export function UserMenu({
 }) {
   const [theme, setTheme] = useState(initialTheme);
   const [, startTransition] = useTransition();
+  const installState = useInstallState();
   const displayName = user.name || user.email || '';
 
   function selectTheme(value: string) {
@@ -74,6 +76,12 @@ export function UserMenu({
             })}
           </DropdownMenu.RadioGroup>
           <DropdownMenu.Separator className={menuSeparatorClasses} />
+          {installState === 'prompt' && (
+            <DropdownMenu.Item className={menuItemClasses} onSelect={() => void promptInstall()}>
+              <Download size={ICON_SIZE.menu} className="text-fg-muted" />
+              {PWA_COPY.installMenu}
+            </DropdownMenu.Item>
+          )}
           <DropdownMenu.Item
             className={menuItemClasses}
             onSelect={() => startTransition(() => signOutAction())}

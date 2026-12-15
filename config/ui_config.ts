@@ -10,6 +10,9 @@ export const LAYOUT = {
   contentMaxWidth: '1200px', // Max width of section content
 } as const;
 
+// id of the page's <main> element: the target of the "Skip to content" link.
+export const MAIN_CONTENT_ID = 'main-content';
+
 // Remembers whether the desktop sidebar is collapsed (read on the server to avoid a layout jump).
 export const SIDEBAR_COOKIE_NAME = 'bms-sidebar-collapsed';
 export const SIDEBAR_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;

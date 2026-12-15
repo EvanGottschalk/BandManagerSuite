@@ -1,8 +1,10 @@
-import { SectionPlaceholder } from '@/components/sections/SectionPlaceholder';
-import { sectionMetadata } from '@/lib/metadata';
+import { AccountView } from '@/components/settings/AccountView';
+import { getBandContext } from '@/server/auth/session';
+import { loadAccount } from '@/server/settings/queries';
 
-export const metadata = sectionMetadata('settings');
-
-export default function SettingsPage() {
-  return <SectionPlaceholder sectionId="settings" />;
+/** Settings → Account. */
+export default async function SettingsAccountPage() {
+  const { user } = await getBandContext();
+  const account = await loadAccount(user.id);
+  return <AccountView name={user.name ?? ''} email={user.email} account={account} />;
 }

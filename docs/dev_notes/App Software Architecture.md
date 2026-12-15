@@ -1,6 +1,6 @@
 # App Software Architecture
 
-> **Status:** Phase 0 (foundation), Phase 1 (Band Profile), Phase 2 (AI core + Band Manager), Phase 3 (Music Manager), Phase 4 (Costs & Revenue), Phase 5 (Gigs), Phase 6 (Direct Promotion), and Phase 7 (Social Media Promotion) are built. ✅ marks what exists, and anything unmarked is still the target design from `Plans/1 - Initial Development Plan.md`. Per-feature technical detail lives in `docs/dev_notes/Features/`.
+> **Status:** Phase 0 (foundation), Phase 1 (Band Profile), Phase 2 (AI core + Band Manager), Phase 3 (Music Manager), Phase 4 (Costs & Revenue), Phase 5 (Gigs), Phase 6 (Direct Promotion), Phase 7 (Social Media Promotion), and Phase 8 (Settings, PWA, polish) are built. ✅ marks what exists, and anything unmarked is still the target design from `Plans/1 - Initial Development Plan.md`. Per-feature technical detail lives in `docs/dev_notes/Features/`.
 
 ## 1. High-Level Overview
 
@@ -15,7 +15,7 @@
 │  ├─ src/auth.ts                Auth.js config ✅                                                        │
 │  ├─ src/server/auth/*          session helpers, band access guard, sign-in actions ✅                   │
 │  ├─ src/server/<domain>/*      business logic per section (bands ✅, theme ✅, profile ✅, music ✅,      │
-│  │                             finance ✅, gigs ✅, outreach ✅, social ✅)                              │
+│  │                             finance ✅, gigs ✅, outreach ✅, social ✅, settings ✅, notify ✅)        │
 │  ├─ src/server/ai/*            Claude client, personas, context builder, tool registry, budgeting ✅    │
 │  ├─ src/server/integrations/*  spotify ✅ (social connectors live in server/social/platforms ✅)         │
 │  ├─ src/server/jobs/*          Inngest functions (Spotify sync, outreach sends, post publishing ✅)     │
@@ -43,6 +43,7 @@
 | @aws-sdk/client-s3 + s3-request-presigner | 3.x | Cloudflare R2 through its S3-compatible API |
 | recharts | 3.11 | Music Manager charts (colors from the theme's `chart1`–`chart8` tokens) |
 | inngest | 4.27 | Background jobs. v4 API: triggers go inside the function options (`triggers: [{ cron }]`) |
+| web-push | 3.6 | Web push notifications (VAPID signing and payload encryption), Phase 8 |
 
 Next.js 16 ships its own docs at `node_modules/next/dist/docs/`. Check them before relying on older Next.js knowledge. `next dev` also writes an `AGENTS.md` pointing there.
 
@@ -72,6 +73,8 @@ Known audit warning: `npm audit` reports a high-severity ReDoS in `effect`, pull
   contacts.ts               Contact types (shared with Direct Promotion), booking types, contact limits ✅
   outreach.ts               Direct Promotion routes/tabs, campaign goals, stages, follow-up rules, Resend settings, limits, URL params, CSV import fields, pitch settings ✅
   social.ts                 Social routes/tabs/params, platform rules, goals, tones, statuses, limits, generator/calendar/publishing/analytics settings, OAuth endpoints and scopes ✅
+  settings.ts               Settings tabs/routes, roles, invite limits, AI tones and allowance limits, notification events/defaults, export files, tour steps ✅
+  pwa.ts                    Manifest values, icon routes/sizes/style, service worker route/cache/rules, push defaults ✅
   EXAMPLE - *.ts            Reference files from another project (excluded from TS/lint)
 /src
   /app                      Routes (see App UI Architecture.md) ✅
@@ -80,10 +83,14 @@ Known audit warning: `npm audit` reports a high-severity ReDoS in `effect`, pull
     api/storage/local/      Dev-only file server for the local storage driver ✅
     api/ai/chat/            Streaming chat endpoint (NDJSON) ✅
     api/inngest/            Inngest serve endpoint (background jobs) ✅
+    api/export/             Settings → Data downloads (JSON / CSV, members and owners) ✅
+    invite/[token]/         Invite links (outside the app frame) ✅
+    offline/                Offline page served by the service worker ✅
+    manifest.ts, sw.js/, pwa-icon/[size]/, apple-icon.tsx   PWA manifest, service worker, generated icons ✅
     api/social/             Social sign-in start (connect/[platform]), OAuth callback (callback/[platform]), signed media links for platforms (media/[token]/[name]) ✅
-  /components               ui/, brand/, shell/, sections/, onboarding/, profile/, media/, chat/, manager/, music/, finance/, gigs/, outreach/, social/ ✅ (no literals, enforced by lint). ui/ includes the generic MonthCalendar, KanbanBoard, ToneChip, and LocalDateTime; chat/ includes the reusable GuidePanel
-  /server                   Server-only code: auth/, bands/, theme/, db/, profile/, members/, media/, storage/, ai/, notes/, music/, finance/, gigs/, outreach/, social/, crypto/, integrations/, jobs/ ✅
-  /lib                      Shared pure helpers: theme/css, slug, genres, navigation, metadata, cn, format, calendar, media, profile/, ai/, music/, finance/, gigs/, outreach/, social/, client/ (dom, useQueryParams, useHydrated) ✅
+  /components               ui/, brand/, shell/, sections/, onboarding/, profile/, media/, chat/, manager/, music/, finance/, gigs/, outreach/, social/, settings/, pwa/ ✅ (no literals, enforced by lint). ui/ includes the generic MonthCalendar, KanbanBoard, ToneChip, and LocalDateTime; chat/ includes the reusable GuidePanel
+  /server                   Server-only code: auth/, bands/, theme/, db/, profile/, members/, media/, storage/, ai/, notes/, music/, finance/, gigs/, outreach/, social/, settings/, notify/, crypto/, integrations/, jobs/ ✅
+  /lib                      Shared pure helpers: theme/css, slug, genres, navigation, metadata, cn, format, calendar, media, settings, profile/, ai/, music/, finance/, gigs/, outreach/, social/, pwa/ (icon mark, service worker source), client/ (dom, useQueryParams, useHydrated, pwa) ✅
   /generated/prisma         Generated Prisma client (gitignored, created by `npm install`)
   auth.ts                   Auth.js entry point ✅
 /prisma                     schema.prisma, seed.ts ✅ (migrations/ is created when you first run db:migrate)
@@ -158,7 +165,28 @@ Known audit warning: `npm audit` reports a high-severity ReDoS in `effect`, pull
 - `outreach-scheduled-sends` (cron, every 10 minutes) sends one `outreach/message.send` event per due scheduled email; `outreach-send-message` sends it (concurrency 5, 2 retries). Sending claims the message first (status `sending`) so a retry or a second run can't send it twice, and Resend gets an idempotency key per message.
 - Locally, run the Inngest dev server on port 18020 and set `INNGEST_DEV` (see `.env.example`). Without it (and without `INNGEST_SIGNING_KEY`), `/api/inngest` answers 500 and logs why; nothing else in the app depends on it.
 - `social-scheduled-posts` (cron, every 5 minutes) sends one `social/post.publish` event per due post (scheduled and due, or publishing with an expired lease); `social-publish-post` runs one publishing step (concurrency 5, no Inngest retries: the step retries safely itself). `social-daily-sync` (07:00 UTC) sends `social/sync-band` per band with a working connection; `social-sync-band` syncs followers and post numbers (concurrency 3, 1 retry).
-- Later: gig reminders.
+- `notify-daily-digest` (cron, 08:00 UTC, Phase 8) sends `follow_ups_due` and tomorrow's `gig_reminder` notifications; `social-publish-post` gained a `notify` step (`post_failed` / `post_published`).
+
+### 4.6b Settings and notifications (`src/server/settings`, `src/server/notify`) ✅ (Phase 8)
+- **Settings actions:**
+  - account name, tour flag, and account deletion
+  - band rename; member roles, removal, and leaving (a band always keeps an owner)
+  - band deletion: media files are removed from storage first, then the database rows cascade
+  - invites: SHA-256-hashed one-time tokens, `/invite/<token>`
+  - AI voice and allowance; notification choices; push devices
+- **The AI writing voice** (`Band.aiTone`/`aiVoiceNotes`) goes into `buildBandContext`, so every AI writer and persona follows it. `getBudgetStatus` uses the band's own allowance (`effectiveBudget`).
+- **`notifyBand()`** sends push (`web-push`, VAPID) and email (Resend, `NOTIFY_FROM_EMAIL`). It follows `Membership.notify` over the defaults in `config/settings.ts`, and claims a `NotificationLog` row first, so nothing notifies twice. It never throws.
+- **Sign-in** honors a `next` path (`safeNextPath`), so invite links survive sign-in.
+
+### 4.6c Installable app (PWA) ✅ (Phase 8)
+- **`src/app/manifest.ts`** builds the manifest from `config/pwa.ts`. Icons are drawn per request with `next/og`.
+- **`/sw.js`** is a route rendering the worker from config:
+  - It precaches the offline page.
+  - Pages load from the network first, with the offline page as a fallback; build files and icons load from the cache first.
+  - `/api/` is bypassed.
+  - It handles push and notification clicks (same site only).
+- **Registration:** `ServiceWorkerRegistrar` registers it in production builds only.
+- Details: `Features/9 - Settings, Installable App & Polish (Account, Members, Invites, AI, Notifications, Data, PWA, Tour).md`.
 
 ### 4.6a Outreach email (`src/server/outreach/email.ts`, `send.ts`) ✅
 - Resend's REST API, with a From name per band on one verified address (`OUTREACH_FROM_EMAIL`), Reply-To and BCC to the band's profile contact email, a 15-second timeout, and an `Idempotency-Key`. A daily cap per band (50). Sending is off when the address or key is missing; the app then offers "open in your email app" and "mark as sent".
@@ -175,6 +203,11 @@ The canonical source is `prisma/schema.prisma`.
 - **Phase 5:** adds `Venue`, `Contact` (all outreach types, shared with Phase 6; optional venue), and `Gig` (day, status, billing, optional venue and booking contact, venue-local "HH:MM" times, deal type/fee/percent/ticket price/currency, capacity override, tickets sold, notes), with enums `ContactType`, `GigStatus`, `GigBilling`, `GigDealType`. `Transaction` gains `gigId` (SetNull), so gig money lives in the ledger. Migration: `npm run db:migrate -- --name gigs`.
 - **Phase 6:** `Contact` gains `genres[]`, `location`, `optedOut` (do not contact), and an index on `[bandId, email]`. Adds `Campaign` (goal release/gig/general, optional release or gig, brief, dates, archived), `OutreachThread` (one contact in one campaign: stage, follow-up date, last sent, notes; unique per campaign and contact), and `OutreachMessage` (pitch, follow-up, or logged reply; status draft/scheduled/sending/sent/failed/canceled; scheduled time, sent time and via, provider id, error, AI-drafted), with enums `CampaignGoal`, `OutreachStage`, `OutreachMessageKind`, `OutreachMessageStatus`, `OutreachSentVia`. Migration: `npm run db:migrate -- --name direct_promotion`.
 - **Phase 7:** adds `SocialPost` (one per platform: status draft/approved/scheduled/publishing/posted/failed, title, body, ordered `mediaIds[]`, media idea, goal, tone, `batchId`, optional release or gig, `scheduledFor`, resumable `publishState`, lease `lockedUntil`, `attempts`, error, posted time and via, external id/URL, AI-drafted) and `SocialPostMetric` (per post per day: views, likes, comments, shares, saves; api or manual), with enums `SocialPostStatus`, `SocialPostVia`, `SocialMetricSource`. `PlatformConnection` gains encrypted `accessToken`/`refreshToken`, `tokenExpiresAt`, `scopes[]`, `needsReconnect`, `connectedById`; `PlatformStatSnapshot` gains `manual`. Migration: `npm run db:migrate -- --name social_promotion`.
+- **Phase 8:**
+  - `Band` gains `aiTone`, `aiVoiceNotes`, and `aiMonthlyBudget`.
+  - `Membership` gains `notify` (JSON), and `User` gains `tourSeenAt`.
+  - Adds `BandInvite` (token hash, role, optional email, expiry, accepted/revoked, inviter and acceptor), `PushSubscription` (endpoint, keys, device label), and `NotificationLog` (unique per user, event, and key).
+  - Migration: `npm run db:migrate -- --name settings_pwa`.
 
 The full target is in Plan §5.
 
@@ -198,7 +231,7 @@ npm run dev                 # http://localhost:18000
 - Every localhost process is stopped after testing.
 
 ## 6. Environment Variables
-See `.env.example`. Current: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET`, `AUTH_RESEND_KEY`, `AUTH_DEV_LOGIN` (Phase 0); `ANTHROPIC_API_KEY`, `STORAGE_DRIVER`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (Phase 1). Phase 2 added none. Phase 3: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `INNGEST_DEV` (local), `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` (production). Phase 4 added none (exchange rates come from Frankfurter, which needs no key; only currency codes and a date are sent). Phase 5 added none. Phase 6: `OUTREACH_FROM_EMAIL` (the sending address, on a domain verified in Resend) and `OUTREACH_RESEND_KEY` (optional; falls back to `AUTH_RESEND_KEY`). Without them, sending from the app is off and the rest of Direct Promotion still works. Phase 7 (all optional): `TOKEN_ENCRYPTION_KEY`, `APP_PUBLIC_URL`, `META_APP_ID`/`META_APP_SECRET`, `INSTAGRAM_APP_ID`/`INSTAGRAM_APP_SECRET`, `YOUTUBE_CLIENT_ID`/`YOUTUBE_CLIENT_SECRET` (fall back to `AUTH_GOOGLE_*`), `TIKTOK_CLIENT_KEY`/`TIKTOK_CLIENT_SECRET`. Without them, bands plan posts and post them by hand.
-Later phases add: `TOKEN_ENCRYPTION_KEY`, `GOOGLE_YOUTUBE_*`, `META_APP_ID/SECRET`, `TIKTOK_CLIENT_KEY/SECRET`, `RESEND_API_KEY`.
+See `.env.example`. Current: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET`, `AUTH_RESEND_KEY`, `AUTH_DEV_LOGIN` (Phase 0); `ANTHROPIC_API_KEY`, `STORAGE_DRIVER`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (Phase 1). Phase 2 added none. Phase 3: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `INNGEST_DEV` (local), `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` (production). Phase 4 added none (exchange rates come from Frankfurter, which needs no key; only currency codes and a date are sent). Phase 5 added none. Phase 6: `OUTREACH_FROM_EMAIL` (the sending address, on a domain verified in Resend) and `OUTREACH_RESEND_KEY` (optional; falls back to `AUTH_RESEND_KEY`). Without them, sending from the app is off and the rest of Direct Promotion still works. Phase 7 (all optional): `TOKEN_ENCRYPTION_KEY`, `APP_PUBLIC_URL`, `META_APP_ID`/`META_APP_SECRET`, `INSTAGRAM_APP_ID`/`INSTAGRAM_APP_SECRET`, `YOUTUBE_CLIENT_ID`/`YOUTUBE_CLIENT_SECRET` (fall back to `AUTH_GOOGLE_*`), `TIKTOK_CLIENT_KEY`/`TIKTOK_CLIENT_SECRET`. Without them, bands plan posts and post them by hand. Phase 8 (all optional): `NOTIFY_FROM_EMAIL` (invites and email notifications; falls back to `OUTREACH_FROM_EMAIL`) and `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` (web push).
+Phase 9 will add error monitoring (e.g. `SENTRY_DSN`).
 
 `next.config.ts` raises the server-action body limit to 4.4 MB for the CSV import (the browser sends only the columns in use; Vercel caps request bodies at 4.5 MB).

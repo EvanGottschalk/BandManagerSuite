@@ -5,6 +5,8 @@
 // Phase 4: ledger transactions, projection scenarios. Phase 5: venues, contacts, gigs.
 // Phase 6: contact CRM fields, outreach campaigns, threads, and messages.
 // Phase 7: social OAuth tokens on platform connections, social posts and their metrics.
+// Phase 8: AI preferences on bands, band invites, notification settings, push subscriptions,
+// the notification log, and the welcome tour flag.
 // See docs/dev_notes/Plans/1 - Initial Development Plan.md §5 for the full target model.
 
 generator client {
@@ -21,14 +23,14 @@ datasource db {
 // -----------------------------------------------------------------------------
 
 model User {
-  id              String          @id @default(cuid())
+  id              String             @id @default(cuid())
   name            String?
-  email           String?         @unique
+  email           String?            @unique
   emailVerified   DateTime?
   image           String?
-  themePreference ThemePreference @default(system)
+  themePreference ThemePreference    @default(system)
   activeBandId    String?
-  activeBand      Band?           @relation("ActiveBand", fields: [activeBandId], references: [id], onDelete: SetNull)
+  activeBand      Band?              @relation("ActiveBand", fields: [activeBandId], references: [id], onDelete: SetNull)
   accounts        Account[]
   sessions        Session[]
   memberships     Membership[]
@@ -43,8 +45,13 @@ model User {
   campaigns       Campaign[]
   outreachDrafts  OutreachMessage[]
   socialPosts     SocialPost[]
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  invitesSent     BandInvite[]       @relation("InvitesSent")
+  invitesAccepted BandInvite[]       @relation("InvitesAccepted")
+  pushDevices     PushSubscription[]
+  notifications   NotificationLog[]
+  tourSeenAt      DateTime? // Finished or skipped the welcome tour (Phase 8); null shows it
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
 }
 
 model Account {
@@ -100,32 +107,38 @@ enum MembershipRole {
 }
 
 model Band {
-  id            String                 @id @default(cuid())
-  slug          String                 @unique
-  name          String
-  profile       BandProfile?
-  memberships   Membership[]
-  lineup        BandMember[]
-  media         MediaAsset[]
-  chatThreads   ChatThread[]
-  notes         ManagerNote[]
-  aiUsage       AiUsage[]
-  releases      Release[]
-  tracks        Track[]
-  statImports   StatImport[]
-  connections   PlatformConnection[]
-  platformStats PlatformStatSnapshot[]
-  transactions  Transaction[]
-  projections   Projection[]
-  venues        Venue[]
-  contacts      Contact[]
-  gigs          Gig[]
-  campaigns     Campaign[]
-  outreach      OutreachThread[]
-  socialPosts   SocialPost[]
-  activeFor     User[]                 @relation("ActiveBand")
-  createdAt     DateTime               @default(now())
-  updatedAt     DateTime               @updatedAt
+  id              String                 @id @default(cuid())
+  slug            String                 @unique
+  name            String
+  profile         BandProfile?
+  memberships     Membership[]
+  lineup          BandMember[]
+  media           MediaAsset[]
+  chatThreads     ChatThread[]
+  notes           ManagerNote[]
+  aiUsage         AiUsage[]
+  releases        Release[]
+  tracks          Track[]
+  statImports     StatImport[]
+  connections     PlatformConnection[]
+  platformStats   PlatformStatSnapshot[]
+  transactions    Transaction[]
+  projections     Projection[]
+  venues          Venue[]
+  contacts        Contact[]
+  gigs            Gig[]
+  campaigns       Campaign[]
+  outreach        OutreachThread[]
+  socialPosts     SocialPost[]
+  invites         BandInvite[]
+  notifications   NotificationLog[]
+  activeFor       User[]                 @relation("ActiveBand")
+  // AI preferences (Phase 8, Settings → AI). Applied to everything the AI writes for the band.
+  aiTone          String? // Tone id from config/settings.ts (AI_TONES); null = no preference
+  aiVoiceNotes    String? // Free-text style rules ("never use exclamation marks")
+  aiMonthlyBudget Int? // Tokens per month; null = the default in config/ai.ts
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
 }
 
 model Membership {
@@ -133,6 +146,9 @@ model Membership {
   userId    String
   bandId    String
   role      MembershipRole @default(member)
+  // Notification settings for this person in this band (Phase 8): { [eventId]: { push, email } }.
+  // Missing events use the defaults in config/settings.ts (NOTIFICATION_EVENTS).
+  notify    Json           @default("{}")
   user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   band      Band           @relation(fields: [bandId], references: [id], onDelete: Cascade)
   createdAt DateTime       @default(now())
@@ -575,9 +591,9 @@ enum ContactType {
 }
 
 model Contact {
-  id           String      @id @default(cuid())
+  id           String           @id @default(cuid())
   bandId       String
-  band         Band        @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  band         Band             @relation(fields: [bandId], references: [id], onDelete: Cascade)
   type         ContactType
   name         String
   organization String?
@@ -589,13 +605,13 @@ model Contact {
   // Phase 6 (Direct Promotion CRM)
   genres       String[] // Genres they cover, for "genre fit"
   location     String? // Where they're based or what they cover: "Austin, TX", "UK", "Online"
-  optedOut     Boolean     @default(false) // "Do not contact": nothing can be sent to them
+  optedOut     Boolean          @default(false) // "Do not contact": nothing can be sent to them
   venueId      String?
-  venue        Venue?      @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  venue        Venue?           @relation(fields: [venueId], references: [id], onDelete: SetNull)
   bookedGigs   Gig[]
   outreach     OutreachThread[]
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 
   @@index([bandId, type])
   @@index([bandId, email])
@@ -800,39 +816,39 @@ enum SocialPostVia {
 // One post on one platform. Batches from the generator share a batchId (one draft per platform
 // and post), so each can be edited, scheduled, published, and measured on its own.
 model SocialPost {
-  id            String             @id @default(cuid())
-  bandId        String
-  band          Band               @relation(fields: [bandId], references: [id], onDelete: Cascade)
-  platform      String // Platform id from config/social.ts (SOCIAL_PLATFORMS)
-  status        SocialPostStatus   @default(draft)
-  title         String? // YouTube video title; TikTok photo title
-  body          String // Caption / post text, hashtags included
-  mediaIds      String[] // MediaAsset ids, in order (files deleted from the library are skipped)
-  mediaNote     String? // The AI's idea for what to shoot or attach
-  goal          String? // Goal id from config/social.ts (SOCIAL_GOALS)
-  tone          String?
-  batchId       String?
-  releaseId     String?
-  release       Release?           @relation(fields: [releaseId], references: [id], onDelete: SetNull)
-  gigId         String?
-  gig           Gig?               @relation(fields: [gigId], references: [id], onDelete: SetNull)
+  id           String             @id @default(cuid())
+  bandId       String
+  band         Band               @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  platform     String // Platform id from config/social.ts (SOCIAL_PLATFORMS)
+  status       SocialPostStatus   @default(draft)
+  title        String? // YouTube video title; TikTok photo title
+  body         String // Caption / post text, hashtags included
+  mediaIds     String[] // MediaAsset ids, in order (files deleted from the library are skipped)
+  mediaNote    String? // The AI's idea for what to shoot or attach
+  goal         String? // Goal id from config/social.ts (SOCIAL_GOALS)
+  tone         String?
+  batchId      String?
+  releaseId    String?
+  release      Release?           @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+  gigId        String?
+  gig          Gig?               @relation(fields: [gigId], references: [id], onDelete: SetNull)
   // When it goes out: the publish time (scheduled) or a planned time for posting by hand.
-  scheduledFor  DateTime?
+  scheduledFor DateTime?
   // Publishing (src/server/social/publish.ts): resumable steps for uploads that need processing.
-  publishState  Json?
-  lockedUntil   DateTime? // Another run is working on it until then
-  attempts      Int                @default(0)
-  error         String?
-  postedAt      DateTime?
-  postedVia     SocialPostVia?
-  externalId    String? // The platform's id for the published post
-  externalUrl   String?
-  aiDrafted     Boolean            @default(false)
-  metrics       SocialPostMetric[]
-  createdById   String?
-  createdBy     User?              @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
+  publishState Json?
+  lockedUntil  DateTime? // Another run is working on it until then
+  attempts     Int                @default(0)
+  error        String?
+  postedAt     DateTime?
+  postedVia    SocialPostVia?
+  externalId   String? // The platform's id for the published post
+  externalUrl  String?
+  aiDrafted    Boolean            @default(false)
+  metrics      SocialPostMetric[]
+  createdById  String?
+  createdBy    User?              @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
 
   @@index([bandId, status])
   @@index([bandId, scheduledFor])
@@ -862,4 +878,61 @@ model SocialPostMetric {
   updatedAt DateTime           @updatedAt
 
   @@unique([postId, date])
+}
+
+// -----------------------------------------------------------------------------
+// Settings: invites, notifications, push (Phase 8)
+// -----------------------------------------------------------------------------
+
+// A link that lets someone join a band. Only a hash of the token is stored; the link itself is
+// shown once (and emailed when an address is given). Single use; expires.
+model BandInvite {
+  id           String         @id @default(cuid())
+  bandId       String
+  band         Band           @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  email        String? // Who it was sent to (informational: anyone with the link can use it)
+  role         MembershipRole @default(member)
+  tokenHash    String         @unique // SHA-256 of the token in the link
+  createdById  String?
+  createdBy    User?          @relation("InvitesSent", fields: [createdById], references: [id], onDelete: SetNull)
+  expiresAt    DateTime
+  acceptedAt   DateTime?
+  acceptedById String?
+  acceptedBy   User?          @relation("InvitesAccepted", fields: [acceptedById], references: [id], onDelete: SetNull)
+  revokedAt    DateTime?
+  createdAt    DateTime       @default(now())
+
+  @@index([bandId, createdAt])
+}
+
+// One browser or installed app that receives web push notifications for a user.
+model PushSubscription {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  device     String? // Short description from the browser's user agent ("Chrome on Android")
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// Every notification sent, so the same event never notifies someone twice (and for debugging).
+// `key` identifies the event instance, e.g. a post id or "2026-12" for the monthly budget warning.
+model NotificationLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bandId    String
+  band      Band     @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  event     String // Event id from config/settings.ts (NOTIFICATION_EVENTS)
+  key       String
+  channels  String[] // Where it went: push, email
+  createdAt DateTime @default(now())
+
+  @@unique([userId, event, key])
+  @@index([bandId, createdAt])
 }

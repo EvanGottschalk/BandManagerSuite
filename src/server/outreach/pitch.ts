@@ -11,6 +11,7 @@ import { gigName } from '@/lib/gigs/gigs';
 import { parsePitch } from '@/lib/gigs/pitch';
 import { grandTotal, monthlyTotals, monthsBack, rangeStart, totalsByTrack } from '@/lib/music/stats';
 import { goalInfo } from '@/lib/outreach/outreach';
+import { bandVoice } from '@/lib/settings';
 import { buildOutreachPrompt, type OutreachMaterial } from '@/lib/outreach/pitch';
 import { getAnthropic } from '@/server/ai/client';
 import { buildBandContext } from '@/server/ai/context';
@@ -77,6 +78,7 @@ export async function loadOutreachMaterial(
         bioShort: profile?.bioShort ?? null,
         bioLong: profile?.bioLong ?? null,
         members: lineup.map((m) => ({ name: m.name, role: m.role })),
+        voice: bandVoice(band.aiTone, band.aiVoiceNotes),
       },
       { includeBios: true },
     ),

@@ -10,7 +10,9 @@ import {
   SITE_TITLE_TEMPLATE,
   SITE_URL,
 } from '@config/site_metadata';
+import { PWA_MANIFEST } from '@config/pwa';
 import { THEME_BROWSER_COLOR, THEME_MEDIA_QUERIES } from '@config/theme';
+import { ServiceWorkerRegistrar } from '@/components/pwa/ServiceWorkerRegistrar';
 import { buildThemeCss } from '@/lib/theme/css';
 import { getThemePreference } from '@/server/theme/preference';
 import './globals.css';
@@ -27,6 +29,8 @@ export const metadata: Metadata = {
     locale: SITE_LOCALE,
     type: 'website',
   },
+  // Installed on iPhone/iPad: open full screen, with the status bar over the dark canvas.
+  appleWebApp: { capable: true, title: PWA_MANIFEST.shortName, statusBarStyle: 'black-translucent' },
 };
 
 export const viewport: Viewport = {
@@ -46,7 +50,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <head>
         <style id="bms-theme" dangerouslySetInnerHTML={{ __html: THEME_CSS }} />
       </head>
-      <body className="bg-canvas font-sans text-fg antialiased">{children}</body>
+      <body className="bg-canvas font-sans text-fg antialiased">
+        {children}
+        <ServiceWorkerRegistrar />
+      </body>
     </html>
   );
 }
