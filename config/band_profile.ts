@@ -1,11 +1,14 @@
 // Band Profile section: tabs, link platforms, form limits, completeness scoring, and EPK settings.
 // Interface text for these screens lives in config/copy.ts (PROFILE_COPY, MEMBERS_COPY, ...).
 
+// The media library page (linked from other sections, e.g. Social → Create).
+export const MEDIA_LIBRARY_ROUTE = '/profile/media';
+
 // Sub-pages of the Band Profile section, shown as tabs under the page header.
 export const PROFILE_TABS = [
   { id: 'details', label: 'Details', href: '/profile' },
   { id: 'members', label: 'Members', href: '/profile/members' },
-  { id: 'media', label: 'Media', href: '/profile/media' },
+  { id: 'media', label: 'Media', href: MEDIA_LIBRARY_ROUTE },
 ] as const;
 
 export type ProfileTabId = (typeof PROFILE_TABS)[number]['id'];

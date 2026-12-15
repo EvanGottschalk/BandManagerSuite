@@ -48,6 +48,13 @@ export function formatWeekday(day: string, style: 'short' | 'long' = 'short'): s
   return new Intl.DateTimeFormat(DISPLAY_LOCALE, { weekday: style, timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
 }
 
+/** 0 -> "Sun" (short) or "Sunday" (0 = Sunday, like Date.getDay()). */
+export function formatWeekdayIndex(index: number, style: 'short' | 'long' = 'short'): string {
+  const KNOWN_SUNDAY = Date.UTC(2023, 0, 1);
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { weekday: style, timeZone: 'UTC' }).format(new Date(KNOWN_SUNDAY + index * DAY_MS));
+}
+
 /** "2026-03-14" -> "Mar" (short) or "March". */
 export function formatMonthName(day: string, style: 'short' | 'long' = 'short'): string {
   return new Intl.DateTimeFormat(DISPLAY_LOCALE, { month: style, timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));

@@ -1,15 +1,16 @@
 import { cn } from '@/lib/cn';
 
-export type ChipTone = 'muted' | 'outline' | 'accent' | 'positive' | 'negative';
+export type ChipTone = 'muted' | 'outline' | 'accent' | 'positive' | 'negative' | 'danger';
 
-// Status chip styles (gig statuses, outreach stages). Text always carries the status, so color
-// is never the only cue.
+// Status chip styles (gig statuses, outreach stages, social posts). Text always carries the
+// status, so color is never the only cue. `negative` is closed (struck through); `danger` needs attention.
 const CHIP: Record<ChipTone, string> = {
   muted: 'border-line text-fg-muted',
   outline: 'border-purple/50 text-fg',
   accent: 'border-transparent bg-purple-soft text-fg',
   positive: 'border-transparent bg-green-soft text-green',
   negative: 'border-line text-fg-subtle line-through',
+  danger: 'border-transparent bg-danger-soft text-danger',
 };
 
 // Marker dots (calendar, pipeline) in the same tones.
@@ -19,6 +20,7 @@ export const TONE_DOT: Record<ChipTone, string> = {
   accent: 'bg-purple',
   positive: 'bg-green',
   negative: 'bg-danger',
+  danger: 'bg-danger',
 };
 
 export function ToneChip({ tone, label, hint, className }: { tone: ChipTone; label: string; hint?: string; className?: string }) {

@@ -584,4 +584,4 @@ export const TOOL_RESULT_TEXT = {
   socialPostLimit: 'The band has reached the maximum number of social posts.',
   socialPostProblems: 'Some posts break their platform’s rules. Fix them and try again.',
   plannedInPast: 'A planned time is in the past. Leave it out or pick a later time.',
-} as const;
+  socialStatsNote: 'Times are UTC. Posts without numbers are unknown, not zero.',} as const;

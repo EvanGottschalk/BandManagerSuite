@@ -21,6 +21,7 @@ import { GIG_STATUSES } from '@config/gigs';
 import { gigName, summarizePerformance, todayString } from '@/lib/gigs/gigs';
 import { countStaleGigs, loadPlayedGigs, placeOf } from '@/server/gigs/queries';
 import { loadOutreachContext, stageSummary, type OutreachContext } from '@/server/outreach/queries';
+import { loadSocialContext, type SocialContext } from '@/server/social/queries';
 import { comingSoonSections, linkablePages } from '@/lib/ai/pages';
 import type { ProfileLinks } from '@/lib/profile/links';
 import type { CompletenessResult } from '@/lib/profile/completeness';
@@ -29,7 +30,7 @@ import { getProfileData } from '@/server/profile/queries';
 import { buildBandContext, type BandContextInput } from '../context';
 
 /** Context slices a persona can ask for. */
-export type ContextSlice = 'profile' | 'media' | 'catalog' | 'gigs' | 'finance' | 'outreach' | 'notes' | 'app';
+export type ContextSlice = 'profile' | 'media' | 'catalog' | 'gigs' | 'finance' | 'outreach' | 'social' | 'notes' | 'app';
 
 export type GigsContext = {
   total: number;
@@ -76,7 +77,27 @@ export type ChatContextData = {
   gigs?: GigsContext;
   finance?: FinanceContext;
   outreach?: OutreachContext;
+  social?: SocialContext;
 };
+
+/** The social media section of the chat context. Pure: exported for tests. */
+export function renderSocial(s: SocialContext): string {
+  const quiet = !s.connections.length && !s.followers.length && !s.drafts && !s.scheduled && !s.failed && !s.postedRecently;
+  if (quiet) return `## ${L.social}\n${L.socialEmpty}`;
+  const lines: string[] = [];
+  lines.push(
+    s.connections.length
+      ? `${L.connected}: ${s.connections.map((c) => `${c.platform} (${c.account}${c.needsReconnect ? `, ${L.reconnect}` : ''})`).join(', ')}`
+      : L.noConnections,
+  );
+  if (s.followers.length) lines.push(`${L.followers}:`, ...s.followers.map((f) => `- ${L.followerLine(f.platform, f.latest, f.change, f.date)}`));
+  lines.push(`${L.postsQueue(s.drafts, s.scheduled, s.failed)}; ${L.postedRecently(s.postedRecently, s.recentDays)}`);
+  if (s.upcoming.length) lines.push(`${L.upcomingPosts}:`, ...s.upcoming.map((u) => `- ${u.at} ${u.platform} [${u.status}]: ${u.text}`));
+  if (s.engagement.length) {
+    lines.push(`${L.avgEngagement(s.engagementDays)}: ${s.engagement.map((e) => `${e.platform} ${e.avg} (${e.posts})`).join(', ')}`);
+  }
+  return `## ${L.social}\n${lines.join('\n')}`;
+}
 
 /** The outreach section of the chat context. Pure: exported for tests. */
 export function renderOutreach(o: OutreachContext): string {
@@ -202,6 +223,7 @@ export function renderChatContext(data: ChatContextData, slices: readonly Contex
   if (slices.includes('gigs') && data.gigs) sections.push(renderGigs(data.gigs));
   if (slices.includes('finance') && data.finance) sections.push(renderFinance(data.finance));
   if (slices.includes('outreach') && data.outreach) sections.push(renderOutreach(data.outreach));
+  if (slices.includes('social') && data.social) sections.push(renderSocial(data.social));
 
   if (slices.includes('notes')) {
     const body = data.notes.length
@@ -329,7 +351,7 @@ export async function loadGigsContext(bandId: string, now: Date = new Date()): P
 
 /** Loads everything the chat context needs for a band. */
 export async function loadChatContext(bandId: string, now: Date = new Date()): Promise<ChatContextData> {
-  const [{ band, profile, links, lineup, completeness }, media, notes, catalog, gigs, finance, outreach] = await Promise.all([
+  const [{ band, profile, links, lineup, completeness }, media, notes, catalog, gigs, finance, outreach, social] = await Promise.all([
     getProfileData(bandId),
     prisma.mediaAsset.groupBy({ by: ['kind', 'inEpk'], where: { bandId, status: 'ready' }, _count: true }),
     prisma.managerNote.findMany({
@@ -341,6 +363,7 @@ export async function loadChatContext(bandId: string, now: Date = new Date()): P
     loadGigsContext(bandId, now),
     loadFinanceContext(bandId, now),
     loadOutreachContext(bandId, todayString(now), now),
+    loadSocialContext(bandId, now),
   ]);
 
   return {
@@ -375,5 +398,6 @@ export async function loadChatContext(bandId: string, now: Date = new Date()): P
     gigs,
     finance,
     outreach,
+    social,
   };
 }

@@ -1,12 +1,12 @@
 'use client';
 
-import { ArrowLeft, Mail, Megaphone, Pencil, Phone, Plus, Send, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowLeft, Mail, Megaphone, Pencil, Phone, Plus, Send, Share2, Sparkles, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState, useTransition } from 'react';
 import { MANAGER_PROMPT_PARAM } from '@config/ai';
 import { MAILTO_PREFIX, TEL_PREFIX } from '@config/contacts';
-import { GIG_COPY, LEDGER_COPY, OUTREACH_COPY } from '@config/copy';
+import { GIG_COPY, LEDGER_COPY, OUTREACH_COPY, SOCIAL_PROMOTE_COPY } from '@config/copy';
 import { BASE_CURRENCY, FINANCE_TABS, LEDGER_PARAMS } from '@config/finance';
 import { GIG_BILLINGS, GIG_LEDGER_DEFAULTS, GIG_STATUSES, GIGS_TABS, VENUE_ROUTE_PREFIX } from '@config/gigs';
 import { getNavSection } from '@/lib/navigation';
@@ -23,6 +23,7 @@ import { cn } from '@/lib/cn';
 import { formatClock, formatDay, formatLongDay, formatMoney, formatNumber } from '@/lib/format';
 import { dealInfo, estimatePayout, isUpcoming, sellThrough, statusInfo } from '@/lib/gigs/gigs';
 import { newCampaignHref } from '@/lib/outreach/outreach';
+import { socialCreateHref } from '@/lib/social/posts';
 import type { TransactionView } from '@/server/finance/queries';
 import { deleteGigAction, setGigStatusAction } from '@/server/gigs/actions';
 import type { BookingContactOption, GigView, VenueOption } from '@/server/gigs/queries';
@@ -201,6 +202,12 @@ export function GigDetailView({
               <Link href={newCampaignHref('gig', gig.id)} className={buttonClasses('ghost', 'sm')}>
                 <Send size={ICON_SIZE.button} />
                 {OUTREACH_COPY.startCampaign}
+              </Link>
+            )}
+            {!past && gig.status !== 'cancelled' && (
+              <Link href={socialCreateHref('gig', gig.id)} className={buttonClasses('ghost', 'sm')}>
+                <Share2 size={ICON_SIZE.button} />
+                {SOCIAL_PROMOTE_COPY.gig}
               </Link>
             )}
             {!past && gig.status !== 'cancelled' && (

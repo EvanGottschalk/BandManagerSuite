@@ -1,4 +1,6 @@
 import {
+  SOCIAL_CREATE_PARAMS,
+  SOCIAL_CREATE_ROUTE,
   SOCIAL_GOALS,
   SOCIAL_PLATFORMS,
   SOCIAL_POST_STATUSES,
@@ -23,7 +25,14 @@ export function postStatusInfo(id: SocialPostStatus) {
   return SOCIAL_POST_STATUSES.find((s) => s.id === id) ?? SOCIAL_POST_STATUSES[0]!;
 }
 
-export const goalLabel = (id: string | null) => SOCIAL_GOALS.find((g) => g.id === id)?.label ?? null;
+/** Social → Create, pre-filled for a release (release hype) or a gig (gig promo). */
+export function socialCreateHref(kind: 'release' | 'gig', id: string): string {
+  const goal = kind === 'release' ? 'release_hype' : 'gig_promo';
+  const key = kind === 'release' ? SOCIAL_CREATE_PARAMS.release : SOCIAL_CREATE_PARAMS.gig;
+  return `${SOCIAL_CREATE_ROUTE}?${new URLSearchParams({ [SOCIAL_CREATE_PARAMS.goal]: goal, [key]: id })}`;
+}
+
+export const goalLabel =(id: string | null) => SOCIAL_GOALS.find((g) => g.id === id)?.label ?? null;
 export const toneLabel = (id: string | null) => SOCIAL_TONES.find((t) => t.id === id)?.label ?? null;
 
 /** Media as the checks see it. */

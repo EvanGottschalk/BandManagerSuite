@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** Phases 0–6 built (2026-12-08 to 2026-12-14). None has been tested against a live database yet (see the open items under each phase). Phase 7 is next.
+**Status:** Phases 0–7 built (2026-12-08 to 2026-12-14). None has been tested against a live database yet (see the open items under each phase). Phase 8 is next.
 **Created:** 2026-12-07 · **Updated:** 2026-12-14
 **Source:** `docs/dev_notes/App Initial Description.md`
 
@@ -279,7 +279,23 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - Sending through Resend or Gmail (OAuth). Follow-up reminders and optional scheduled follow-ups, run as Inngest jobs.
 - **Direct Promotion Guide chat** in a side panel. Teaches the outreach process and how to use this UI, and can run tools.
 
-### Phase 7: Social Media Promotion
+### Phase 7: Social Media Promotion ✅ (built 2026-12-14)
+
+> **Where the build differs from this plan** (see `Features/8 - Social Media Promotion (Posts, Generator, Calendar, Publishing, Analytics, Guide).md`):
+> - Tabs: Posts (`/promotion/social`: Upcoming, Needs review, Posted, Failed), Calendar, Create, Analytics, Connections; plus a page for each post.
+> - **One post per platform**, grouped by a `batchId`, instead of one post with a list of platforms. Each platform needs its own caption, media, and title rules, and publishes and fails on its own.
+> - **Instagram connects through Instagram Login** (Business/Creator accounts, no Facebook Page needed). Facebook connects a Page (picker when there are several). YouTube uses Google OAuth; TikTok uses Login Kit and the Content Posting API.
+> - **OAuth tokens are encrypted at rest now** (AES-256-GCM, `TOKEN_ENCRYPTION_KEY`), moved up from Phase 9.
+> - **Platforms download media from the app** through short-lived signed links on our own domain, so publishing photos needs the app on a public https address (`APP_PUBLIC_URL`). YouTube and TikTok videos are streamed from storage.
+> - **Retries only when nothing can have been posted** (rate limits, errors before the publish call), using a lease and an attempt count on each post; Inngest's own retries are off for publishing. A failed post shows the reason, an alert appears on every Social page, and **Try again** / **Post now** run one step immediately.
+> - **Every post can be posted by hand:** Plan for a time (a calendar reminder), Copy caption, download the files, Mark as posted, and Log numbers. Without any platform keys, the whole section still works this way.
+> - Platform review limits apply until each app is approved: TikTok posts are private until TikTok's audit, YouTube uploads private until Google verification, and other people's Facebook/Instagram accounts need Meta App Review. TikTok videos over 64 MB must be posted by hand (no chunked upload yet).
+> - **The AI never publishes or schedules.** The generator and the chat save drafts (the chat after the user confirms); people approve, schedule, and publish.
+> - Analytics: follower lines per platform with "at this pace" (a straight line through the last 90 days), engagement by month, top posts, best days and times (in the viewer's time zone), and what works by kind of post, goal, and platform. Facebook views aren't read (Meta deprecated those metrics). Numbers sync daily only for posts the app published; others are logged by hand.
+> - Calendar drag moves a post to another day at the same time; phones get an agenda list instead of dragging.
+> - Gig and release pages have **Promote on social** (opens Create pre-filled). The gig page also keeps "Plan promotion with the Band Manager".
+> - **Open item:** not tested against a live database, the Anthropic API, or any platform API. Run `npm run db:migrate -- --name social_promotion`. Typecheck, lint, 182 unit tests, production build, and a route smoke test pass.
+
 - Platform connections: Instagram, Facebook, YouTube, TikTok.
 - **Batch post generator:** pick a goal (release hype, gig promo, behind-the-scenes), platforms, count, and tone. The AI generates drafts with platform-specific formats and lengths, and you attach media from the media library.
 - Content calendar: month and week views, drag to reschedule, and an approval queue. Gigs and releases are shown as reference events on the calendar.
@@ -293,7 +309,7 @@ Each phase ends with: working feature, tests, a new or updated `Features/` doc, 
 - Accessibility pass, performance pass, error and empty states, and an onboarding tour.
 
 ### Phase 9: Hardening and Launch Prep
-- Encrypt OAuth tokens at rest, add rate limiting and audit logging for outbound actions.
+- Rate limiting and audit logging for outbound actions. (OAuth tokens are already encrypted at rest since Phase 7.)
 - Playwright e2e for the core flows, plus load checks on the AI endpoints.
 - Error monitoring (e.g., Sentry) and production environment setup on Vercel.
 - Submit Meta and TikTok app reviews early (start during Phase 7 at the latest).

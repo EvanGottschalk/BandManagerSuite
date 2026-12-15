@@ -191,7 +191,8 @@ describe('tools', () => {
     const ctx = { bandId: 'b', userId: 'u', role: 'viewer' as const };
     const result = await executeTool('link_to_page', { page: 'profile_media' }, ctx);
     expect(result).toMatchObject({ status: 'ok', data: { href: '/profile/media' } });
-    expect((await executeTool('link_to_page', { page: 'social' }, ctx)).status).toBe('error');
+    expect((await executeTool('link_to_page', { page: 'settings' }, ctx)).status).toBe('error');
+    expect(await executeTool('link_to_page', { page: 'social_calendar' }, ctx)).toMatchObject({ status: 'ok', data: { href: '/promotion/social/calendar' } });
     const ids = linkablePages().map((p) => p.id);
     for (const s of NAV_SECTIONS.filter((n) => n.plannedPhase > BUILT_THROUGH_PHASE)) expect(ids).not.toContain(s.id);
     expect(comingSoonSections().length).toBe(NAV_SECTIONS.filter((n) => n.plannedPhase > BUILT_THROUGH_PHASE).length);

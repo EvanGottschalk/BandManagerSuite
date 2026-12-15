@@ -275,7 +275,7 @@ export const SOCIAL_OAUTH_COOKIE = 'bms-social-oauth';
 export const SOCIAL_OAUTH_COOKIE_MAX_AGE_SECONDS = 60 * 10;
 export const SOCIAL_PAGES_COOKIE = 'bms-social-pages'; // Facebook Pages to choose from
 export const SOCIAL_PAGES_COOKIE_MAX_AGE_SECONDS = 60 * 15;
-export const SOCIAL_PAGES_MAX = 10;
+export const SOCIAL_PAGES_MAX = 6; // Kept small: the choices travel in a cookie (4 KB limit)
 
 // Meta (Facebook Pages, and Instagram with Instagram Login). Graph API v26.0 (July 2026).
 export const META_GRAPH_VERSION = 'v26.0';

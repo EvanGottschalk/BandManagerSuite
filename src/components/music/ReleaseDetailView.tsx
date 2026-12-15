@@ -1,10 +1,10 @@
 'use client';
 
-import { ArrowLeft, ExternalLink, Pencil, Send, Trash2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Pencil, Send, Share2, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { MUSIC_COPY, OUTREACH_COPY, RELEASE_COPY, TRACK_COPY } from '@config/copy';
+import { MUSIC_COPY, OUTREACH_COPY, RELEASE_COPY, SOCIAL_PROMOTE_COPY, TRACK_COPY } from '@config/copy';
 import {
   COMPARE_MAX_TRACKS,
   COMPARE_PARAM_SEPARATOR,
@@ -19,6 +19,7 @@ import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
 import { Notice } from '@/components/ui/Notice';
 import { formatDay } from '@/lib/format';
+import { socialCreateHref } from '@/lib/social/posts';
 import type { ChartSeries } from '@/lib/music/chartData';
 import { newCampaignHref } from '@/lib/outreach/outreach';
 import { deleteReleaseAction } from '@/server/music/actions';
@@ -130,6 +131,10 @@ export function ReleaseDetailView({
                 <Link href={newCampaignHref('release', release.id)} className={buttonClasses('ghost', 'sm')}>
                   <Send size={ICON_SIZE.button} />
                   {OUTREACH_COPY.startCampaign}
+                </Link>
+                <Link href={socialCreateHref('release', release.id)} className={buttonClasses('ghost', 'sm')}>
+                  <Share2 size={ICON_SIZE.button} />
+                  {SOCIAL_PROMOTE_COPY.release}
                 </Link>
                 {confirming ? (
                   <Button variant="danger" size="sm" onClick={remove} onBlur={() => setConfirming(false)} disabled={pending} autoFocus>

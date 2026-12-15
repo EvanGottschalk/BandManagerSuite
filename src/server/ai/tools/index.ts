@@ -16,6 +16,7 @@ import {
   saveOutreachDraftTool,
   searchContactsTool,
 } from './outreach';
+import { getPostFactsTool, getSocialPostsTool, getSocialStatsTool, saveSocialPostsTool } from './social';
 import type { ChatTool, ToolContext } from './types';
 
 /** Every tool the chat personas can use. Personas pick theirs by name (src/server/ai/chat/personas.ts). */
@@ -42,6 +43,10 @@ export const TOOL_REGISTRY: readonly ChatTool[] = [
   createCampaignTool,
   addToCampaignTool,
   saveOutreachDraftTool,
+  getSocialPostsTool,
+  getSocialStatsTool,
+  getPostFactsTool,
+  saveSocialPostsTool,
 ] as ChatTool[];
 
 export type ToolName =
@@ -66,7 +71,11 @@ export type ToolName =
   | 'add_contact'
   | 'create_campaign'
   | 'add_to_campaign'
-  | 'save_outreach_draft';
+  | 'save_outreach_draft'
+  | 'get_social_posts'
+  | 'get_social_stats'
+  | 'get_post_facts'
+  | 'save_social_posts';
 
 export function getTool(name: string): ChatTool | undefined {
   return TOOL_REGISTRY.find((t) => t.name === name);

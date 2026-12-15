@@ -9,6 +9,7 @@ import { CHAT_COPY, GIG_COPY, GIGS_COPY, LEDGER_COPY, NOTES_COPY, OUTREACH_COPY,
 import { CAMPAIGN_GOALS } from '@config/outreach';
 import { BASE_CURRENCY, TRANSACTION_KINDS } from '@config/finance';
 import { GIG_BILLINGS, GIG_DEFAULTS, GIG_STATUSES } from '@config/gigs';
+import { SOCIAL_PLATFORMS } from '@config/social';
 import { ICON_SIZE } from '@config/ui_config';
 import type { GigStatus, TransactionKind } from '@/generated/prisma/enums';
 import { Button, buttonClasses } from '@/components/ui/Button';
@@ -45,6 +46,7 @@ export function ToolCard({
   if (part.name === 'create_campaign') return <CampaignCard part={part} decision={decision} onDecide={onDecide} />;
   if (part.name === 'add_to_campaign') return <AddToCampaignCard part={part} decision={decision} onDecide={onDecide} />;
   if (part.name === 'save_outreach_draft') return <OutreachDraftCard part={part} decision={decision} onDecide={onDecide} />;
+  if (part.name === 'save_social_posts') return <SocialPostsCard part={part} decision={decision} onDecide={onDecide} />;
   return <LookupChip part={part} />;
 }
 
@@ -150,6 +152,37 @@ function OutreachDraftCard({ part, decision, onDecide }: DecisionProps) {
       <p className="text-sm font-medium">{inputText(part, 'subject')}</p>
       <p className="line-clamp-6 text-sm whitespace-pre-line text-fg-muted">{inputText(part, 'body')}</p>
       <OpenLink href={savedHref(part)} label={TOOL_CARD_COPY.openDraft} />
+    </ActionCard>
+  );
+}
+
+/** Social posts the AI wants to save as drafts (they wait in Needs review; never published from here). */
+function SocialPostsCard({ part, decision, onDecide }: DecisionProps) {
+  const input = isRecord(part.input) ? part.input : {};
+  const posts = (Array.isArray(input.posts) ? input.posts : []).filter(isRecord);
+  const str = (v: unknown) => (typeof v === 'string' ? v : null);
+  return (
+    <ActionCard
+      part={part}
+      decision={decision}
+      onDecide={onDecide}
+      icon={<Megaphone size={ICON_SIZE.button} className="text-purple" />}
+      title={TOOL_CARD_COPY.save_social_posts}
+      badge={TOOL_CARD_COPY.socialPostCount(posts.length)}
+    >
+      <ul className="flex flex-col gap-3">
+        {posts.map((p, i) => (
+          <li key={i} className="flex flex-col gap-1 border-l-2 border-line pl-3">
+            <span className="text-xs font-medium text-fg-muted">
+              {SOCIAL_PLATFORMS.find((s) => s.id === p.platform)?.label ?? str(p.platform)}
+              {str(p.plannedFor) && ` · ${TOOL_CARD_COPY.plannedFor} ${str(p.plannedFor)!.slice(0, 16).replace('T', ' ')}`}
+            </span>
+            {str(p.title) && <span className="text-sm font-medium">{str(p.title)}</span>}
+            <p className="line-clamp-4 text-sm whitespace-pre-line text-fg-muted">{str(p.caption)}</p>
+          </li>
+        ))}
+      </ul>
+      <OpenLink href={savedHref(part)} label={TOOL_CARD_COPY.openPosts} />
     </ActionCard>
   );
 }
